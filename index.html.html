@@ -1,0 +1,2501 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>單字牧場 Word Ranch｜雲端試算表擴充版</title>
+<style>
+  :root {
+    --bg-sky-top: #7dd3fc;
+    --bg-sky-bot: #e0f2fe;
+    --grass-light: #86efac;
+    --grass-mid: #4ade80;
+    --grass-dark: #22c55e;
+    --wood-light: #fef3c7;
+    --wood-mid: #f59e0b;
+    --wood-dark: #92400e;
+    --wood-border: #78350f;
+    --card-bg: #fffbeb;
+    --text-main: #451a03;
+    --text-sub: #78350f;
+    --accent-blue: #0284c7;
+    --accent-pink: #ec4899;
+    --accent-purple: #8b5cf6;
+    --accent-gold: #eab308;
+    --accent-green: #16a34a;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    margin: 0;
+    padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  }
+
+  body {
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    background: linear-gradient(180deg, var(--bg-sky-top) 0%, var(--bg-sky-bot) 45%, var(--grass-light) 45%, var(--grass-mid) 100%);
+    color: var(--text-main);
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* 頂部狀態與工具列 */
+  header {
+    height: 60px;
+    background: linear-gradient(180deg, #fffbeb 0%, #fde68a 100%);
+    border-bottom: 3px solid var(--wood-border);
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    z-index: 30;
+    box-shadow: 0 3px 10px rgba(69, 26, 3, 0.15);
+    flex-shrink: 0;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .brand-logo {
+    width: 38px;
+    height: 38px;
+    background: #f59e0b;
+    border: 2.5px solid var(--wood-border);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    box-shadow: 0 2px 0 var(--wood-border);
+  }
+
+  .brand-title h1 {
+    font-size: 16px;
+    font-weight: 900;
+    color: var(--wood-border);
+    line-height: 1.1;
+  }
+
+  .brand-sub {
+    font-size: 11px;
+    color: #b45309;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .sync-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #22c55e;
+    display: inline-block;
+  }
+  .sync-dot.cloud { background: #0284c7; box-shadow: 0 0 6px #38bdf8; }
+  .sync-dot.loading { background: #f59e0b; animation: pulse 1s infinite; }
+
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+  .stats-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  .stat-pill {
+    background: #ffffff;
+    border: 2px solid var(--wood-border);
+    border-radius: 999px;
+    padding: 4px 10px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-weight: 800;
+    font-size: 13px;
+    box-shadow: 0 2px 0 rgba(120, 53, 15, 0.25);
+    white-space: nowrap;
+  }
+
+  .btn-top {
+    background: linear-gradient(180deg, #ffffff 0%, #fef3c7 100%);
+    border: 2px solid var(--wood-border);
+    border-radius: 12px;
+    padding: 6px 10px;
+    font-weight: 800;
+    font-size: 12px;
+    color: var(--wood-border);
+    cursor: pointer;
+    box-shadow: 0 2px 0 var(--wood-border);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+    transition: transform 0.08s;
+  }
+
+  .btn-top:active {
+    transform: translateY(2px);
+    box-shadow: 0 0 0 var(--wood-border);
+  }
+
+  .btn-cloud {
+    background: linear-gradient(180deg, #e0f2fe 0%, #bae6fd 100%);
+    border-color: #0369a1;
+    color: #0c4a6e;
+    box-shadow: 0 2px 0 #0369a1;
+  }
+
+  .btn-quiz {
+    background: linear-gradient(180deg, #fce7f3 0%, #fbcfe8 100%);
+    border-color: #be185d;
+    color: #831843;
+    box-shadow: 0 2px 0 #be185d;
+  }
+
+  /* 主遊戲舞台 */
+  .main-stage {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* 牧場草地畫布區 */
+  .pasture-area {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+  }
+
+  #ranchCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* 牧場左上/右上懸浮提示與孵化器 */
+  .pasture-hud-top {
+    position: absolute;
+    top: 10px;
+    left: 12px;
+    right: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    pointer-events: none;
+    z-index: 10;
+    gap: 8px;
+  }
+
+  .hud-badge {
+    pointer-events: auto;
+    background: rgba(255, 251, 235, 0.92);
+    backdrop-filter: blur(4px);
+    border: 2px solid var(--wood-border);
+    border-radius: 14px;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--wood-border);
+    box-shadow: 0 3px 8px rgba(0,0,0,0.12);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* 底部育種與卡牌工作台 */
+  .workbench {
+    background: linear-gradient(180deg, #fef3c7 0%, #fde68a 100%);
+    border-top: 3.5px solid var(--wood-border);
+    padding: 8px 12px 10px;
+    z-index: 20;
+    box-shadow: 0 -4px 14px rgba(69, 26, 3, 0.18);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  /* 育種孵化槽列 */
+  .incubator-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: rgba(255, 255, 255, 0.78);
+    border: 2px solid #d97706;
+    border-radius: 16px;
+    padding: 6px 10px;
+    flex-wrap: wrap;
+  }
+
+  .slots-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .breed-slot {
+    min-width: 96px;
+    height: 44px;
+    background: #fffbeb;
+    border: 2.5px dashed #b45309;
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 8px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .breed-slot.filled {
+    border-style: solid;
+    background: #ffffff;
+    box-shadow: 0 2px 0 #b45309;
+  }
+
+  .slot-tag {
+    font-size: 9px;
+    font-weight: 800;
+    color: #92400e;
+    opacity: 0.8;
+  }
+
+  .slot-val {
+    font-size: 13px;
+    font-weight: 900;
+    color: #1e293b;
+  }
+
+  .preview-box {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #fef9c3;
+    border: 2px solid #ca8a04;
+    border-radius: 12px;
+    padding: 4px 10px;
+    min-height: 44px;
+  }
+
+  .action-btns {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .btn-hatch {
+    background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+    color: #ffffff;
+    border: 2.5px solid #14532d;
+    border-radius: 14px;
+    padding: 8px 16px;
+    font-size: 14px;
+    font-weight: 900;
+    cursor: pointer;
+    box-shadow: 0 3px 0 #14532d;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .btn-hatch:disabled {
+    background: #cbd5e1;
+    border-color: #64748b;
+    color: #475569;
+    box-shadow: 0 2px 0 #64748b;
+    cursor: not-allowed;
+  }
+
+  .btn-sub {
+    background: #ffffff;
+    border: 2px solid var(--wood-border);
+    border-radius: 12px;
+    padding: 7px 10px;
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--wood-border);
+    cursor: pointer;
+    box-shadow: 0 2px 0 var(--wood-border);
+  }
+
+  /* 單元控制與卡牌手牌區 */
+  .deck-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .unit-selector-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  select.unit-select {
+    background: #ffffff;
+    border: 2px solid var(--wood-border);
+    border-radius: 10px;
+    padding: 4px 10px;
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--wood-border);
+    cursor: pointer;
+    max-width: 240px;
+  }
+
+  .filter-pills {
+    display: flex;
+    gap: 4px;
+  }
+
+  .pill-btn {
+    background: rgba(255,255,255,0.7);
+    border: 1.5px solid #b45309;
+    border-radius: 999px;
+    padding: 3px 9px;
+    font-size: 11px;
+    font-weight: 800;
+    color: #78350f;
+    cursor: pointer;
+  }
+
+  .pill-btn.active {
+    background: #78350f;
+    color: #fffbeb;
+  }
+
+  .card-tray {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding: 4px 2px 6px;
+    min-height: 76px;
+    align-items: center;
+  }
+
+  .card-tray::-webkit-scrollbar {
+    height: 6px;
+  }
+  .card-tray::-webkit-scrollbar-thumb {
+    background: rgba(120, 53, 15, 0.35);
+    border-radius: 999px;
+  }
+
+  .affix-card {
+    flex-shrink: 0;
+    min-width: 96px;
+    height: 68px;
+    background: #ffffff;
+    border: 2.5px solid var(--wood-border);
+    border-radius: 14px;
+    padding: 5px 9px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    cursor: pointer;
+    box-shadow: 0 3px 0 var(--wood-border);
+    transition: transform 0.12s, background 0.12s;
+    position: relative;
+  }
+
+  .affix-card:hover {
+    transform: translateY(-3px);
+  }
+
+  .affix-card.selected {
+    background: #fef08a;
+    border-color: #ca8a04;
+    transform: translateY(-4px);
+  }
+
+  .affix-card.type-prefix { border-top: 5px solid #0284c7; }
+  .affix-card.type-root { border-top: 5px solid #16a34a; }
+  .affix-card.type-suffix { border-top: 5px solid #ec4899; }
+
+  .card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 10px;
+    font-weight: 800;
+  }
+
+  .badge-type {
+    padding: 1px 5px;
+    border-radius: 6px;
+    color: #fff;
+    font-size: 9px;
+  }
+  .type-prefix .badge-type { background: #0284c7; }
+  .type-root .badge-type { background: #16a34a; }
+  .type-suffix .badge-type { background: #ec4899; }
+
+  .card-morpheme {
+    font-size: 16px;
+    font-weight: 900;
+    color: #0f172a;
+    text-align: center;
+    letter-spacing: 0.3px;
+  }
+
+  .card-gloss {
+    font-size: 10px;
+    font-weight: 700;
+    color: #64748b;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 92px;
+  }
+
+  /* 彈窗 Modal 系統 */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(28, 25, 23, 0.62);
+    backdrop-filter: blur(3px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    padding: 14px;
+  }
+
+  .modal-backdrop.open {
+    display: flex;
+  }
+
+  .modal-box {
+    background: #fffbeb;
+    border: 3.5px solid var(--wood-border);
+    border-radius: 22px;
+    width: 100%;
+    max-width: 780px;
+    max-height: 88vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 14px 35px rgba(0,0,0,0.35);
+    overflow: hidden;
+  }
+
+  .modal-header {
+    background: linear-gradient(180deg, #fde68a 0%, #fcd34d 100%);
+    border-bottom: 3px solid var(--wood-border);
+    padding: 12px 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .modal-header h2 {
+    font-size: 18px;
+    font-weight: 900;
+    color: var(--wood-border);
+  }
+
+  .btn-close {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    border: 2px solid var(--wood-border);
+    background: #ffffff;
+    font-weight: 900;
+    font-size: 16px;
+    cursor: pointer;
+    color: var(--wood-border);
+  }
+
+  .modal-body {
+    padding: 16px;
+    overflow-y: auto;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  /* Google 試算表設定區樣式 */
+  .cloud-card {
+    background: #ffffff;
+    border: 2px solid #cbd5e1;
+    border-radius: 16px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .cloud-input {
+    width: 100%;
+    padding: 10px 12px;
+    border: 2.5px solid #0284c7;
+    border-radius: 12px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #0f172a;
+    background: #f0f9ff;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  .cloud-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .btn-primary {
+    background: linear-gradient(180deg, #0ea5e9 0%, #0284c7 100%);
+    color: #ffffff;
+    border: 2px solid #0c4a6e;
+    border-radius: 12px;
+    padding: 8px 16px;
+    font-weight: 800;
+    font-size: 13px;
+    cursor: pointer;
+    box-shadow: 0 2px 0 #0c4a6e;
+  }
+
+  .btn-secondary {
+    background: #f1f5f9;
+    color: #334155;
+    border: 2px solid #94a3b8;
+    border-radius: 12px;
+    padding: 8px 14px;
+    font-weight: 800;
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  .tutorial-box {
+    background: #f8fafc;
+    border: 2px dashed #94a3b8;
+    border-radius: 14px;
+    padding: 12px 14px;
+    font-size: 13px;
+    line-height: 1.6;
+    color: #334155;
+  }
+
+  .tutorial-box ol {
+    padding-left: 20px;
+    margin-top: 6px;
+  }
+
+  .tutorial-box li {
+    margin-bottom: 4px;
+  }
+
+  /* 圖鑑網格 */
+  .dex-toolbar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .dex-search {
+    flex: 1;
+    min-width: 150px;
+    padding: 7px 12px;
+    border: 2px solid var(--wood-border);
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 700;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  .dex-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+    gap: 10px;
+  }
+
+  .dex-item {
+    background: #ffffff;
+    border: 2px solid #cbd5e1;
+    border-radius: 16px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 4px;
+    position: relative;
+    cursor: pointer;
+    transition: transform 0.12s;
+  }
+
+  .dex-item.unlocked {
+    border-color: var(--wood-border);
+    box-shadow: 0 3px 0 rgba(120, 53, 15, 0.2);
+  }
+
+  .dex-item.unlocked:hover {
+    transform: translateY(-2px);
+  }
+
+  .dex-item.locked {
+    background: #f1f5f9;
+    opacity: 0.78;
+  }
+
+  .dex-badge {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    font-size: 10px;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: #fef3c7;
+    color: #92400e;
+  }
+
+  .dex-grazing-tag {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    font-size: 10px;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: #dcfce7;
+    color: #166534;
+  }
+
+  .dex-word {
+    font-size: 15px;
+    font-weight: 900;
+    color: #0f172a;
+  }
+
+  .dex-kk {
+    font-size: 11px;
+    color: #64748b;
+    font-family: "Lucida Sans Unicode", "Arial Unicode MS", sans-serif;
+  }
+
+  .dex-zh {
+    font-size: 12px;
+    font-weight: 800;
+    color: #b45309;
+  }
+
+  .pagination-bar {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    padding-top: 8px;
+  }
+
+  /* 浮動提示 Toast */
+  .toast-container {
+    position: fixed;
+    top: 72px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 200;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    pointer-events: none;
+  }
+
+  .toast {
+    background: rgba(28, 25, 23, 0.92);
+    color: #fffbeb;
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 800;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+    animation: slideDown 0.25s ease;
+  }
+
+  @keyframes slideDown {
+    from { opacity: 0; transform: translateY(-10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* 動物詳情小卡 */
+  .detail-card {
+    background: #ffffff;
+    border: 3px solid var(--wood-border);
+    border-radius: 18px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    text-align: center;
+  }
+
+  .morpheme-breakdown {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin: 4px 0;
+  }
+
+  .m-chip {
+    padding: 4px 10px;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 800;
+    border: 1.5px solid #cbd5e1;
+    background: #f8fafc;
+  }
+
+  @media (max-width: 640px) {
+    .brand-title h1 { font-size: 14px; }
+    .breed-slot { min-width: 78px; height: 40px; }
+    .slot-val { font-size: 12px; }
+    .btn-hatch { padding: 7px 12px; font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-logo">🐮</div>
+    <div class="brand-title">
+      <h1>單字牧場 Word Ranch</h1>
+      <div class="brand-sub">
+        <span class="sync-dot" id="syncDot"></span>
+        <span id="dbSourceLabel">內建題庫 (75字)</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="stats-bar">
+    <div class="stat-pill" title="牧場金幣">🪙 <span id="coinCount">120</span></div>
+    <div class="stat-pill" title="已解鎖單字動物">🐾 <span id="unlockedCount">0</span>/<span id="totalWordCount">75</span></div>
+    <button class="btn-top btn-cloud" onclick="openCloudModal()">☁️ 試算表題庫</button>
+    <button class="btn-top" onclick="openDexModal()">📖 圖鑑/穀倉</button>
+    <button class="btn-top btn-quiz" onclick="openQuizModal()">🎯 聽音特訓</button>
+  </div>
+</header>
+
+<div class="main-stage">
+  <div class="pasture-area" id="pastureContainer">
+    <canvas id="ranchCanvas"></canvas>
+    <div class="pasture-hud-top">
+      <div class="hud-badge">
+        <span>🏡 放牧中：<strong id="grazingCount">0</strong>/100 隻</span>
+        <span style="color:#b45309;">|</span>
+        <span>🌾 產幣：<strong id="incomeRate">0</strong>/10秒</span>
+      </div>
+      <div class="hud-badge" style="cursor:pointer;" onclick="collectAllCoins()" title="點擊一鍵收取牧場掉落金幣">
+        ✨ 點擊動物發音・一鍵收幣
+      </div>
+    </div>
+  </div>
+
+  <!-- 底部工作台：育種孵化器 + 單元卡牌匣 -->
+  <div class="workbench">
+    <div class="incubator-row">
+      <div class="slots-group">
+        <div class="breed-slot" id="slot0" onclick="removeSlot(0)">
+          <span class="slot-tag">槽位 1</span>
+          <span class="slot-val">+ 選牌</span>
+        </div>
+        <span style="font-weight:900;color:#92400e;">+</span>
+        <div class="breed-slot" id="slot1" onclick="removeSlot(1)">
+          <span class="slot-tag">槽位 2</span>
+          <span class="slot-val">+ 選牌</span>
+        </div>
+        <span style="font-weight:900;color:#92400e;">+</span>
+        <div class="breed-slot" id="slot2" onclick="removeSlot(2)">
+          <span class="slot-tag">槽位 3 (選填)</span>
+          <span class="slot-val">+ 選牌</span>
+        </div>
+      </div>
+
+      <div class="preview-box" id="breedPreview">
+        <span style="font-size:20px;">🥚</span>
+        <div style="font-size:12px;font-weight:800;color:#78350f;">點選下方詞綴/字根卡進行配種</div>
+      </div>
+
+      <div class="action-btns">
+        <button class="btn-sub" onclick="giveBreedHint()" title="花費 10 金幣自動提示本單元可合成配方">💡 提示 (10🪙)</button>
+        <button class="btn-sub" onclick="clearSlots()">清空</button>
+        <button class="btn-hatch" id="btnHatch" onclick="hatchWord()" disabled>🐣 孵化單字</button>
+      </div>
+    </div>
+
+    <div class="deck-controls">
+      <div class="unit-selector-wrap">
+        <span style="font-size:12px;font-weight:900;color:#78350f;">📚 單元牌庫：</span>
+        <select class="unit-select" id="unitSelect" onchange="onUnitChange()"></select>
+        <span id="unitProgressText" style="font-size:11px;font-weight:800;color:#15803d;"></span>
+      </div>
+      <div class="filter-pills">
+        <button class="pill-btn active" data-filter="all" onclick="setCardFilter('all', this)">全部</button>
+        <button class="pill-btn" data-filter="prefix" onclick="setCardFilter('prefix', this)">字首</button>
+        <button class="pill-btn" data-filter="root" onclick="setCardFilter('root', this)">字根</button>
+        <button class="pill-btn" data-filter="suffix" onclick="setCardFilter('suffix', this)">字尾</button>
+      </div>
+    </div>
+
+    <div class="card-tray" id="cardTray"></div>
+  </div>
+</div>
+
+<!-- 浮動通知區 -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- 彈窗 1：Google 試算表題庫連線設定 (方案一) -->
+<div class="modal-backdrop" id="cloudModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h2>☁️ Google 試算表雲端題庫設定（方案一）</h2>
+      <button class="btn-close" onclick="closeModal('cloudModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="cloud-card">
+        <div style="font-weight:900;font-size:14px;color:#0c4a6e;">
+          🔗 貼上 Google 試算表網址（支援「發布到網路 CSV 連結」或一般「共用連結」）
+        </div>
+        <input type="text" class="cloud-input" id="sheetUrlInput" placeholder="例如：https://docs.google.com/spreadsheets/d/e/2PACX-.../pub?output=csv">
+        <div style="font-size:12px;color:#475569;font-weight:700;" id="cloudStatusMsg">
+          目前狀態：使用內建《Level 3 核心單字 Unit 1～Unit 3》示範題庫（共 75 字）。
+        </div>
+        <div class="cloud-actions">
+          <button class="btn-primary" onclick="syncFromGoogleSheet()">🔄 儲存並立即同步最新單字</button>
+          <button class="btn-secondary" onclick="resetToBuiltinDeck()">↩️ 恢復內建示範題庫</button>
+        </div>
+      </div>
+
+      <div class="tutorial-box">
+        <div style="font-weight:900;font-size:14px;color:#1e293b;">📘 老師 3 步驟串接教學（免寫程式，永久自動更新）：</div>
+        <ol>
+          <li><strong>上傳 Excel 至雲端硬碟</strong>：將我們剛產生的 <code>Level3_Unit1_to_Unit40_Complete_Vocabulary.xlsx</code> 上傳到 Google 雲端硬碟，並用「Google 試算表」開啟（或另存為 Google 試算表）。</li>
+          <li><strong>發布到網路（CSV 格式）</strong>：點選 Google 試算表左上角選單「<strong>檔案</strong>」→「<strong>共用</strong>」→「<strong>發布到網路</strong>」；選擇要發布的工作表（推薦選 <code>全冊總表 (U1-U40)</code>），格式下拉選擇「<strong>逗號分隔值 (.csv)</strong>」，按下「發布」並複製連結。</li>
+          <li><strong>貼上網址同步</strong>：將複製的連結貼到上方輸入框並點擊「儲存並立即同步」。之後只要你在試算表新增 Level 4 或任何補充單字，學生重新整理網頁就會自動出現新單元與新動物！</li>
+        </ol>
+        <div style="margin-top:8px;padding-top:8px;border-top:1px solid #cbd5e1;font-size:12px;color:#0369a1;font-weight:700;">
+          ✨ 智慧相容保證：系統會自動跳過 Excel 報表上方的標題裝飾列，自動對應 <code>單元</code>、<code>單字</code>、<code>KK 音標</code>、<code>詞性</code>、<code>中文釋義</code>、<code>書中例句</code> 欄位，並為每個單字自動拆解字首／字根／字尾與分配不重複 Q 版動物！
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 彈窗 2：圖鑑與大穀倉管理 -->
+<div class="modal-backdrop" id="dexModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h2>📖 牧場單字圖鑑 & 溫馨大穀倉</h2>
+      <button class="btn-close" onclick="closeModal('dexModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="dex-toolbar">
+        <input type="text" class="dex-search" id="dexSearchInput" placeholder="搜尋英文單字或中文解釋..." oninput="dexPage=1;renderDex()">
+        <select class="unit-select" id="dexUnitFilter" onchange="dexPage=1;renderDex()"></select>
+        <select class="unit-select" id="dexCategoryFilter" onchange="dexPage=1;renderDex()">
+          <option value="all">全部物種</option>
+          <option value="unlocked">✅ 已孵化解鎖</option>
+          <option value="grazing">🏡 正在牧場放牧</option>
+          <option value="dino">🦕 史前恐龍古生物</option>
+          <option value="myth">🦄 傳說神話幻獸</option>
+          <option value="festival">🎉 節慶限定隱藏版</option>
+        </select>
+      </div>
+      <div style="font-size:12px;font-weight:800;color:#78350f;display:flex;justify-content:space-between;">
+        <span id="dexSummaryText">顯示 0 筆單字</span>
+        <span>💡 點擊已解鎖動物可聽發音、看例句或切換放牧／回穀倉</span>
+      </div>
+      <div class="dex-grid" id="dexGrid"></div>
+      <div class="pagination-bar" id="dexPagination"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 彈窗 3：單字動物詳情卡片 -->
+<div class="modal-backdrop" id="detailModal">
+  <div class="modal-box" style="max-width:440px;">
+    <div class="modal-header">
+      <h2 id="detailTitle">單字小檔案</h2>
+      <button class="btn-close" onclick="closeModal('detailModal')">✕</button>
+    </div>
+    <div class="modal-body" id="detailBody"></div>
+  </div>
+</div>
+
+<!-- 彈窗 4：聽音辨字特訓 -->
+<div class="modal-backdrop" id="quizModal">
+  <div class="modal-box" style="max-width:480px;">
+    <div class="modal-header">
+      <h2>🎯 牧場聽音辨字特訓（賺取金幣）</h2>
+      <button class="btn-close" onclick="closeModal('quizModal')">✕</button>
+    </div>
+    <div class="modal-body" id="quizBody" style="text-align:center;"></div>
+  </div>
+</div>
+
+<script>
+/* ==========================================================================
+   1. 內建預設單字庫（Level 3 Unit 1 ~ Unit 3 完整 75 字，無網路秒開可玩）
+   ========================================================================== */
+const BUILTIN_WORDS = [
+  // Unit 1 (25 words)
+  { unit: "Unit 1", word: "award", kk: "[ə`wɔrd]", pos: "n./v.", zh: "獎項；授與，頒發", ex: "Emma has won many awards for swimming." },
+  { unit: "Unit 1", word: "bubble", kk: "[`bʌbl]", pos: "n.", zh: "泡沫，氣泡", ex: "It is relaxing to take a bubble bath after a long day of work." },
+  { unit: "Unit 1", word: "cave", kk: "[kev]", pos: "n./v.", zh: "洞穴；坍塌，讓步", ex: "There are many bats living in that cave." },
+  { unit: "Unit 1", word: "communicate", kk: "[kə`mjunəˏket]", pos: "v.", zh: "溝通", ex: "Many parents find it hard to communicate with their children." },
+  { unit: "Unit 1", word: "county", kk: "[`kaʊntɪ]", pos: "n.", zh: "縣，郡", ex: "The Tropic of Cancer goes through Chiayi County." },
+  { unit: "Unit 1", word: "dine", kk: "[daɪn]", pos: "v.", zh: "用餐", ex: "The Smiths invited me to dine with them." },
+  { unit: "Unit 1", word: "enable", kk: "[ɪn`ebl]", pos: "v.", zh: "使能夠", ex: "The new treatment enabled the patient to recover very soon." },
+  { unit: "Unit 1", word: "hollow", kk: "[`hɑlo]", pos: "adj./n./v.", zh: "中空的；坑洞；挖空", ex: "The squirrel hid in a big hollow tree." },
+  { unit: "Unit 1", word: "inform", kk: "[ɪn`fɔrm]", pos: "v.", zh: "通知，告知", ex: "The leader held a meeting to inform everyone of the new sales figures." },
+  { unit: "Unit 1", word: "knit", kk: "[nɪt]", pos: "v./n.", zh: "編織；針織衫", ex: "The grandmother is knitting a sweater for her grandson." },
+  { unit: "Unit 1", word: "mostly", kk: "[`mostlɪ]", pos: "adv.", zh: "通常，主要地", ex: "The customers of that store are mostly women." },
+  { unit: "Unit 1", word: "ownership", kk: "[`onɚˏʃɪp]", pos: "n.", zh: "所有權", ex: "The ownership of the restaurant has changed." },
+  { unit: "Unit 1", word: "passage", kk: "[`pæsɪdʒ]", pos: "n.", zh: "通道；段落", ex: "The reporter forced a passage through the crowd." },
+  { unit: "Unit 1", word: "patience", kk: "[`peʃəns]", pos: "n.", zh: "耐心，耐性", ex: "The teacher always has a lot of patience with her students." },
+  { unit: "Unit 1", word: "persuade", kk: "[pɚ`swed]", pos: "v.", zh: "使相信，說服", ex: "The manager has persuaded his boss that the project is a good investment." },
+  { unit: "Unit 1", word: "poverty", kk: "[`pɑvɚtɪ]", pos: "n.", zh: "貧窮", ex: "Unable to earn a living, the old woman lived in poverty." },
+  { unit: "Unit 1", word: "replace", kk: "[rɪ`ples]", pos: "v.", zh: "取代，代替", ex: "Many people nowadays replace butter with olive oil in cooking." },
+  { unit: "Unit 1", word: "risk", kk: "[rɪsk]", pos: "n./v.", zh: "冒險，風險", ex: "You should not risk your health by smoking." },
+  { unit: "Unit 1", word: "rough", kk: "[rʌf]", pos: "adj./adv./n.", zh: "粗糙的；粗魯地；草稿", ex: "The man's hands are very rough." },
+  { unit: "Unit 1", word: "sticky", kk: "[`stɪkɪ]", pos: "adj.", zh: "黏性的；棘手的", ex: "The glue left my fingers sticky." },
+  { unit: "Unit 1", word: "stomach", kk: "[`stʌmək]", pos: "n.", zh: "胃，下腹", ex: "Don't swim on a full stomach." },
+  { unit: "Unit 1", word: "temporary", kk: "[`tɛmpəˏrɛrɪ]", pos: "adj.", zh: "暫時的", ex: "Gary and his family are living in a temporary shelter." },
+  { unit: "Unit 1", word: "van", kk: "[væn]", pos: "n.", zh: "廂型車", ex: "We have to rent a van instead of a car." },
+  { unit: "Unit 1", word: "vanish", kk: "[`vænɪʃ]", pos: "v.", zh: "突然消失", ex: "When Betty heard the bad news, her smile vanished immediately." },
+  { unit: "Unit 1", word: "weekly", kk: "[`wiklɪ]", pos: "adj./adv./n.", zh: "每週的；週刊", ex: "Sam pays a weekly visit to his parents in Taichung." },
+
+  // Unit 2 (25 words)
+  { unit: "Unit 2", word: "bamboo", kk: "[bæm`bu]", pos: "n.", zh: "竹子", ex: "Bamboo shoots are very delicious." },
+  { unit: "Unit 2", word: "bucket", kk: "[`bʌkɪt]", pos: "n.", zh: "水桶", ex: "Mrs. Chen carried a bucket and a mop to clean the balcony." },
+  { unit: "Unit 2", word: "cheek", kk: "[tʃik]", pos: "n.", zh: "臉頰", ex: "My mother kissed me on the cheek and said Good night." },
+  { unit: "Unit 2", word: "connect", kk: "[kə`nɛkt]", pos: "v.", zh: "連接；有關聯", ex: "The United Kingdom is connected to France by the Channel Tunnel." },
+  { unit: "Unit 2", word: "dairy", kk: "[`dɛrɪ]", pos: "n.", zh: "乳製品", ex: "Since Elena has an allergy to milk, she avoids dairy." },
+  { unit: "Unit 2", word: "dinosaur", kk: "[`daɪnəˏsɔr]", pos: "n.", zh: "恐龍", ex: "The museum houses several dinosaur fossils." },
+  { unit: "Unit 2", word: "erase", kk: "[ɪ`res]", pos: "v.", zh: "擦掉，去除", ex: "The teacher asked Ella to erase the words on the blackboard." },
+  { unit: "Unit 2", word: "imagination", kk: "[ɪˏmædʒə`neʃən]", pos: "n.", zh: "想像力", ex: "The poet has a vivid imagination." },
+  { unit: "Unit 2", word: "intelligent", kk: "[ɪn`tɛlədʒənt]", pos: "adj.", zh: "聰明的；智慧型的", ex: "Ed is an intelligent student who learns new ideas quickly." },
+  { unit: "Unit 2", word: "leak", kk: "[lik]", pos: "n./v.", zh: "漏洞；漏出，洩漏", ex: "Roger found a leak in the roof of his house." },
+  { unit: "Unit 2", word: "opportunity", kk: "[ˏɑpɚ`tjunətɪ]", pos: "n.", zh: "機會", ex: "The attendees have the opportunity to win a free concert ticket." },
+  { unit: "Unit 2", word: "passion", kk: "[`pæʃən]", pos: "n.", zh: "強烈的情感；熱愛", ex: "The councilor spoke with passion about helping people in need." },
+  { unit: "Unit 2", word: "pile", kk: "[paɪl]", pos: "n./v.", zh: "堆；堆積", ex: "There is a pile of dirty clothes in the corner." },
+  { unit: "Unit 2", word: "practical", kk: "[`præktɪkl]", pos: "adj.", zh: "實際的，實用的", ex: "Your plan is not very practical." },
+  { unit: "Unit 2", word: "process", kk: "[`prɑsɛs]", pos: "n./v.", zh: "過程；加工處理", ex: "My company is in the process of merging with another firm." },
+  { unit: "Unit 2", word: "puppet", kk: "[`pʌpɪt]", pos: "n.", zh: "木偶；傀儡", ex: "Children like to go to puppet shows." },
+  { unit: "Unit 2", word: "situation", kk: "[ˏsɪtʃu`eʃən]", pos: "n.", zh: "情況", ex: "Frank still stays positive in such a difficult situation." },
+  { unit: "Unit 2", word: "stool", kk: "[stul]", pos: "n.", zh: "凳子", ex: "Susan pulled up a stool to sit beside us." },
+  { unit: "Unit 2", word: "strategy", kk: "[`strætədʒɪ]", pos: "n.", zh: "策略", ex: "The government should work out an effective strategy for fighting crime." },
+  { unit: "Unit 2", word: "tablet", kk: "[`tæblɪt]", pos: "n.", zh: "藥片；平板", ex: "Take three tablets a day after meals." },
+  { unit: "Unit 2", word: "threat", kk: "[θrɛt]", pos: "n.", zh: "威脅", ex: "Reckless driving poses a serious threat to pedestrians." },
+  { unit: "Unit 2", word: "tourist", kk: "[`tʊrɪst]", pos: "n.", zh: "觀光客", ex: "Tourist attractions are always crowded with tourists during peak season." },
+  { unit: "Unit 2", word: "vision", kk: "[`vɪʒən]", pos: "n.", zh: "視力；遠見", ex: "The boxer lost vision in one of his eyes." },
+  { unit: "Unit 2", word: "volume", kk: "[`vɑljəm]", pos: "n.", zh: "容積；音量", ex: "What is the volume of that container?" },
+  { unit: "Unit 2", word: "yearly", kk: "[`jɪrlɪ]", pos: "adj./adv.", zh: "每年的；每年地", ex: "Frank's yearly income is US$60,000." },
+
+  // Unit 3 (25 words)
+  { unit: "Unit 3", word: "achieve", kk: "[ə`tʃiv]", pos: "v.", zh: "達到，實現", ex: "Jimmy achieved great exam results through studying hard." },
+  { unit: "Unit 3", word: "appeal", kk: "[ə`pil]", pos: "n./v.", zh: "懇求，呼籲；吸引力", ex: "The president made an appeal to the international community for help." },
+  { unit: "Unit 3", word: "attract", kk: "[ə`trækt]", pos: "v.", zh: "吸引", ex: "What attracts me to the job is that I can always learn something new." },
+  { unit: "Unit 3", word: "bride", kk: "[braɪd]", pos: "n.", zh: "新娘", ex: "Mr. Chen stood up and proposed a toast to the bride and groom." },
+  { unit: "Unit 3", word: "cabin", kk: "[`kæbɪn]", pos: "n.", zh: "小木屋；客艙", ex: "There is a log cabin in the forest." },
+  { unit: "Unit 3", word: "cheerful", kk: "[`tʃɪrfəl]", pos: "adj.", zh: "開心的，快樂的", ex: "May really enjoys Richard's company because he is always cheerful." },
+  { unit: "Unit 3", word: "conclusion", kk: "[kən`kluʒən]", pos: "n.", zh: "結論", ex: "Gary and Lisa finally came to the conclusion that June would be best." },
+  { unit: "Unit 3", word: "considerable", kk: "[kən`sɪdərəbl]", pos: "adj.", zh: "相當大的，相當多的", ex: "Social media has a considerable influence on the way people interact." },
+  { unit: "Unit 3", word: "definition", kk: "[ˏdɛfə`nɪʃən]", pos: "n.", zh: "定義，解釋", ex: "A dictionary gives the definitions of words." },
+  { unit: "Unit 3", word: "dip", kk: "[dɪp]", pos: "v./n.", zh: "浸，蘸；游泳；調味醬", ex: "The boy dipped his cookie in the milk." },
+  { unit: "Unit 3", word: "explode", kk: "[ɪk`splod]", pos: "v.", zh: "爆炸；爆發", ex: "A bomb exploded on the bus and killed all the passengers." },
+  { unit: "Unit 3", word: "invent", kk: "[ɪn`vɛnt]", pos: "v.", zh: "發明", ex: "Nikola Tesla invented the first alternating current motor." },
+  { unit: "Unit 3", word: "journey", kk: "[`dʒɝnɪ]", pos: "n./v.", zh: "旅行", ex: "Before going on a journey, Helena packed everything in a big suitcase." },
+  { unit: "Unit 3", word: "learning", kk: "[`lɝnɪŋ]", pos: "n.", zh: "學習", ex: "My part-time job is a great learning experience for me." },
+  { unit: "Unit 3", word: "leopard", kk: "[`lɛpɚd]", pos: "n.", zh: "豹", ex: "Leopards are under threat from illegal hunting." },
+  { unit: "Unit 3", word: "palm", kk: "[pɑm]", pos: "n.", zh: "手掌；棕櫚樹", ex: "The fortune teller read Mia's palm and gave her some advice." },
+  { unit: "Unit 3", word: "permission", kk: "[pɚ`mɪʃən]", pos: "n.", zh: "許可", ex: "Students must get the teacher's permission to leave the classroom." },
+  { unit: "Unit 3", word: "pollute", kk: "[pə`lut]", pos: "v.", zh: "汙染", ex: "The river was polluted by chemicals drained from the nearby factories." },
+  { unit: "Unit 3", word: "presence", kk: "[`prɛzns]", pos: "n.", zh: "出席；存在", ex: "The singer was touched and surprised by the presence of so many fans." },
+  { unit: "Unit 3", word: "quit", kk: "[kwɪt]", pos: "v.", zh: "停止；放棄", ex: "Tina has decided to quit as CEO of the Taiwan branch." },
+  { unit: "Unit 3", word: "staff", kk: "[stæf]", pos: "n./v.", zh: "全體員工；任職", ex: "This kindergarten has a teaching staff of five." },
+  { unit: "Unit 3", word: "straw", kk: "[strɔ]", pos: "n.", zh: "稻草；吸管", ex: "The little girl is putting on a straw hat with a ribbon bow." },
+  { unit: "Unit 3", word: "tap", kk: "[tæp]", pos: "v./n.", zh: "輕拍，輕敲；水龍頭", ex: "Stacey tapped me on the left shoulder." },
+  { unit: "Unit 3", word: "warn", kk: "[wɔrn]", pos: "v.", zh: "警告，提醒", ex: "People are warned against swimming in the polluted river." },
+  { unit: "Unit 3", word: "zone", kk: "[zon]", pos: "n./v.", zh: "地區；劃分區域", ex: "Both Taiwan and Japan are located in earthquake zones." }
+];
+
+/* ==========================================================================
+   2. 全自動「字首 / 字根 / 字尾」智慧拆解引擎 (保證 100% 試算表單字可配種)
+   ========================================================================== */
+const KNOWN_PREFIXES = [
+  { m: "inter", g: "在…之間" }, { m: "trans", g: "跨越/轉移" }, { m: "super", g: "超級/在上方" },
+  { m: "under", g: "在…之下" }, { m: "anti", g: "反對/對抗" }, { m: "auto", g: "自動/自己" },
+  { m: "over", g: "過度/在上方" }, { m: "fore", g: "在前面/預先" }, { m: "post", g: "在…之後" },
+  { m: "semi", g: "一半/部分" }, { m: "com", g: "共同/一起" }, { m: "con", g: "共同/完全" },
+  { m: "col", g: "共同/聚集" }, { m: "cor", g: "共同/相互" }, { m: "dis", g: "否定/分開" },
+  { m: "mis", g: "錯誤/不當" }, { m: "non", g: "非/無" }, { m: "out", g: "向外/超越" },
+  { m: "pre", g: "在…之前" }, { m: "pro", g: "向前/支持" }, { m: "sub", g: "在…下面" },
+  { m: "per", g: "貫穿/徹底" }, { m: "ex", g: "向外/前任" }, { m: "en", g: "使成為/進入" },
+  { m: "em", g: "使成為/進入" }, { m: "in", g: "向內/否定" }, { m: "im", g: "向內/否定" },
+  { m: "re", g: "再次/向後" }, { m: "un", g: "不/解除" }, { m: "de", g: "向下/去除" },
+  { m: "bi", g: "兩個/雙重" }, { m: "co", g: "共同" }, { m: "ad", g: "朝向/加強" },
+  { m: "at", g: "朝向" }, { m: "ap", g: "朝向" }, { m: "ac", g: "朝向" }
+];
+
+const KNOWN_SUFFIXES = [
+  { m: "ation", g: "名詞(行為/狀態)" }, { m: "ition", g: "名詞(狀態)" }, { m: "sion", g: "名詞(動作/結果)" },
+  { m: "tion", g: "名詞(動作/狀態)" }, { m: "ment", g: "名詞(結果/機構)" }, { m: "ness", g: "名詞(性質)" },
+  { m: "ship", g: "名詞(身分/關係)" }, { m: "hood", g: "名詞(時期/狀態)" }, { m: "able", g: "形容詞(能夠…的)" },
+  { m: "ible", g: "形容詞(能夠…的)" }, { m: "less", g: "形容詞(沒有…的)" }, { m: "ence", g: "名詞(性質/狀態)" },
+  { m: "ance", g: "名詞(性質/狀態)" }, { m: "ward", g: "副詞(朝向…)" }, { m: "ful", g: "形容詞(充滿…的)" },
+  { m: "ous", g: "形容詞(具有…的)" }, { m: "ive", g: "形容詞(有…傾向)" }, { m: "ing", g: "名詞/形容詞" },
+  { m: "ish", g: "動詞/形容詞" }, { m: "ist", g: "名詞(…專家/者)" }, { m: "ism", g: "名詞(…主義)" },
+  { m: "ize", g: "動詞(使…化)" }, { m: "ate", g: "動詞/形容詞" }, { m: "ity", g: "名詞(性質)" },
+  { m: "age", g: "名詞(集合/狀態)" }, { m: "ery", g: "名詞(場所/性質)" }, { m: "ory", g: "形容詞/名詞" },
+  { m: "ary", g: "形容詞/名詞" }, { m: "al", g: "形容詞/名詞" }, { m: "ic", g: "形容詞(…的)" },
+  { m: "ly", g: "副詞/形容詞" }, { m: "er", g: "名詞(人/物)" }, { m: "or", g: "名詞(人/器)" },
+  { m: "en", g: "動詞(使…)" }, { m: "ty", g: "名詞(狀態)" }, { m: "y", g: "形容詞/名詞" }
+];
+
+/**
+ * 將任意英文單字自動拆解成 2~3 張構詞卡 (type: 'prefix' | 'root' | 'suffix')
+ * 確保無字首字尾的基礎單字（如 cave, bamboo）也能自然切分成 2 張核心拼讀卡
+ */
+function decomposeWordToCards(rawWord, zhMeaning) {
+  const w = rawWord.toLowerCase().replace(/[^a-z]/g, "");
+  if (!w) return [];
+
+  let foundPrefix = null;
+  let foundSuffix = null;
+  let stem = w;
+
+  // 1. 嘗試匹配字首（保留至少 3 個字母給詞幹）
+  for (const p of KNOWN_PREFIXES) {
+    if (stem.startsWith(p.m) && stem.length - p.m.length >= 3) {
+      foundPrefix = p;
+      stem = stem.slice(p.m.length);
+      break;
+    }
+  }
+
+  // 2. 嘗試匹配字尾（保留至少 2 個字母給詞幹）
+  for (const s of KNOWN_SUFFIXES) {
+    if (stem.endsWith(s.m) && stem.length - s.m.length >= 2) {
+      foundSuffix = s;
+      stem = stem.slice(0, stem.length - s.m.length);
+      break;
+    }
+  }
+
+  const parts = [];
+  const shortZh = (zhMeaning || "").split(/[；;，,]/)[0].slice(0, 6);
+
+  if (foundPrefix && foundSuffix) {
+    parts.push({ type: "prefix", label: foundPrefix.m + "-", key: `pre:${foundPrefix.m}`, gloss: foundPrefix.g });
+    parts.push({ type: "root", label: stem, key: `root:${stem}`, gloss: `核心(${shortZh})` });
+    parts.push({ type: "suffix", label: "-" + foundSuffix.m, key: `suf:${foundSuffix.m}`, gloss: foundSuffix.g });
+  } else if (foundPrefix) {
+    parts.push({ type: "prefix", label: foundPrefix.m + "-", key: `pre:${foundPrefix.m}`, gloss: foundPrefix.g });
+    parts.push({ type: "root", label: stem, key: `root:${stem}`, gloss: shortZh || "詞幹" });
+  } else if (foundSuffix) {
+    parts.push({ type: "root", label: stem, key: `root:${stem}`, gloss: shortZh || "詞幹" });
+    parts.push({ type: "suffix", label: "-" + foundSuffix.m, key: `suf:${foundSuffix.m}`, gloss: foundSuffix.g });
+  } else {
+    // 沒有常見前後綴的單字：依音節/母音群自然切分為 2 張「字根拼讀卡」，保證 100% 可配種！
+    const splitIdx = findNaturalSyllableSplit(w);
+    const left = w.slice(0, splitIdx);
+    const right = w.slice(splitIdx);
+    parts.push({ type: "root", label: left + "·", key: `root:${left}`, gloss: `前部(${shortZh})` });
+    parts.push({ type: "root", label: "·" + right, key: `root:${right}`, gloss: `後部(${w})` });
+  }
+
+  return parts;
+}
+
+function findNaturalSyllableSplit(w) {
+  if (w.length <= 3) return Math.max(1, Math.floor(w.length / 2));
+  const vowels = "aeiouy";
+  const mid = Math.floor(w.length / 2);
+  // 在中間附近尋找子音與母音交界處
+  for (let offset = 0; offset <= 2; offset++) {
+    for (const dir of [0, 1, -1]) {
+      const i = mid + offset * dir;
+      if (i > 1 && i < w.length - 1) {
+        if (!vowels.includes(w[i - 1]) && vowels.includes(w[i])) return i;
+        if (vowels.includes(w[i - 1]) && !vowels.includes(w[i])) return i;
+      }
+    }
+  }
+  return mid;
+}
+
+/* ==========================================================================
+   3. 4,500+ 單字確定性動物基因庫 (現代動物 / 恐龍 / 神話獸 / 節慶限定)
+   ========================================================================== */
+const SPECIES_POOL = [
+  // 現代動物 (40種)
+  { id: "cow", name: "乳牛", cat: "modern", body: "quad", ear: "horn", tail: "tuft" },
+  { id: "pig", name: "小豬", cat: "modern", body: "round", ear: "flop", tail: "curl" },
+  { id: "sheep", name: "綿羊", cat: "modern", body: "fluff", ear: "side", tail: "puff" },
+  { id: "chick", name: "小雞", cat: "modern", body: "bird", ear: "comb", tail: "feather" },
+  { id: "rabbit", name: "垂耳兔", cat: "modern", body: "round", ear: "long", tail: "puff" },
+  { id: "dog", name: "柴犬", cat: "modern", body: "quad", ear: "point", tail: "curl" },
+  { id: "cat", name: "橘貓", cat: "modern", body: "quad", ear: "point", tail: "long" },
+  { id: "alpaca", name: "草泥馬", cat: "modern", body: "tall", ear: "point", tail: "puff" },
+  { id: "panda", name: "大熊貓", cat: "modern", body: "bear", ear: "round", tail: "puff" },
+  { id: "koala", name: "無尾熊", cat: "modern", body: "bear", ear: "biground", tail: "none" },
+  { id: "fox", name: "赤狐", cat: "modern", body: "quad", ear: "point", tail: "bushy" },
+  { id: "hedgehog", name: "小刺蝟", cat: "modern", body: "spiky", ear: "small", tail: "none" },
+  { id: "penguin", name: "國王企鵝", cat: "modern", body: "bird", ear: "none", tail: "short" },
+  { id: "otter", name: "海獺", cat: "modern", body: "quad", ear: "small", tail: "flat" },
+  { id: "capybara", name: "水豚君", cat: "modern", body: "round", ear: "small", tail: "none" },
+  { id: "deer", name: "梅花鹿", cat: "modern", body: "tall", ear: "antler", tail: "puff" },
+  { id: "squirrel", name: "松鼠", cat: "modern", body: "round", ear: "point", tail: "bushy" },
+  { id: "duck", name: "柯爾鴨", cat: "modern", body: "bird", ear: "none", tail: "short" },
+  { id: "frog", name: "樹蛙", cat: "modern", body: "round", ear: "eyes", tail: "none" },
+  { id: "bear", name: "棕熊", cat: "modern", body: "bear", ear: "round", tail: "puff" },
+  { id: "lion", name: "小獅子", cat: "modern", body: "quad", ear: "mane", tail: "tuft" },
+  { id: "tiger", name: "小老虎", cat: "modern", body: "quad", ear: "round", tail: "long" },
+  { id: "elephant", name: "小象", cat: "modern", body: "round", ear: "fan", tail: "tuft" },
+  { id: "giraffe", name: "長頸鹿", cat: "modern", body: "tall", ear: "ossicone", tail: "tuft" },
+  { id: "hippo", name: "河馬", cat: "modern", body: "round", ear: "small", tail: "short" },
+  { id: "owl", name: "貓頭鷹", cat: "modern", body: "bird", ear: "tuft", tail: "feather" },
+  { id: "seal", name: "海豹", cat: "modern", body: "round", ear: "none", tail: "flipper" },
+  { id: "raccoon", name: "浣熊", cat: "modern", body: "quad", ear: "point", tail: "ring" },
+  { id: "sloth", name: "樹懶", cat: "modern", body: "bear", ear: "none", tail: "none" },
+  { id: "flamingo", name: "紅鶴", cat: "modern", body: "bird", ear: "none", tail: "feather" },
+
+  // 史前恐龍與古生物 (14種)
+  { id: "trex", name: "霸王龍", cat: "dino", body: "dino", ear: "ridge", tail: "heavy" },
+  { id: "triceratops", name: "三角龍", cat: "dino", body: "quad", ear: "frill", tail: "heavy" },
+  { id: "stegosaurus", name: "劍龍", cat: "dino", body: "quad", ear: "plates", tail: "spiketail" },
+  { id: "brachiosaurus", name: "腕龍", cat: "dino", body: "tall", ear: "crest", tail: "heavy" },
+  { id: "pterosaur", name: "翼手龍", cat: "dino", body: "bird", ear: "crest", tail: "short" },
+  { id: "ankylosaurus", name: "甲龍", cat: "dino", body: "spiky", ear: "horn", tail: "club" },
+  { id: "plesiosaur", name: "蛇頸龍", cat: "dino", body: "tall", ear: "none", tail: "flipper" },
+  { id: "mammoth", name: "長毛象", cat: "dino", body: "fluff", ear: "tusk", tail: "tuft" },
+  { id: "smilodon", name: "劍齒虎", cat: "dino", body: "quad", ear: "fang", tail: "short" },
+  { id: "parasaur", name: "副櫛龍", cat: "dino", body: "dino", ear: "longcrest", tail: "heavy" },
+
+  // 無版權神話與傳說幻獸 (12種)
+  { id: "unicorn", name: "獨角獸", cat: "myth", body: "quad", ear: "unihorn", tail: "rainbow" },
+  { id: "dragon", name: "翡翠飛龍", cat: "myth", body: "dino", ear: "winghorn", tail: "heavy" },
+  { id: "phoenix", name: "烈焰鳳凰", cat: "myth", body: "bird", ear: "crown", tail: "flame" },
+  { id: "pegasus", name: "天馬", cat: "myth", body: "quad", ear: "wing", tail: "bushy" },
+  { id: "griffin", name: "獅鷲", cat: "myth", body: "quad", ear: "wing", tail: "tuft" },
+  { id: "kitsune", name: "九尾靈狐", cat: "myth", body: "quad", ear: "point", tail: "multi" },
+  { id: "kirin", name: "祥瑞麒麟", cat: "myth", body: "tall", ear: "antler", tail: "flame" },
+  { id: "yeti", name: "雪山毛怪", cat: "myth", body: "fluff", ear: "horn", tail: "none" },
+
+  // 10大節慶隱藏版限定 (10種)
+  { id: "cny_lion", name: "舞獅寶寶", cat: "festival", fest: "🧧 農曆新年", body: "fluff", ear: "crown", tail: "tuft" },
+  { id: "lantern_rabbit", name: "元宵花燈兔", cat: "festival", fest: "🏮 元宵節", body: "round", ear: "long", tail: "puff" },
+  { id: "valentine_bear", name: "愛心邱比特熊", cat: "festival", fest: "💝 情人節", body: "bear", ear: "wing", tail: "puff" },
+  { id: "easter_bunny", name: "復活節彩蛋兔", cat: "festival", fest: "🥚 復活節", body: "round", ear: "long", tail: "puff" },
+  { id: "dragonboat_dino", name: "端午龍舟龍", cat: "festival", fest: "🐉 端午節", body: "dino", ear: "crown", tail: "flame" },
+  { id: "tanabata_deer", name: "七夕星河鹿", cat: "festival", fest: "🌌 七夕", body: "tall", ear: "antler", tail: "rainbow" },
+  { id: "midautumn_jade", name: "中秋月餅玉兔", cat: "festival", fest: "🌕 中秋節", body: "round", ear: "long", tail: "puff" },
+  { id: "halloween_cat", name: "萬聖南瓜黑貓", cat: "festival", fest: "🎃 萬聖節", body: "quad", ear: "hat", tail: "long" },
+  { id: "thanksgiving_turkey", name: "感恩節火雞", cat: "festival", fest: "🦃 感恩節", body: "bird", ear: "comb", tail: "fan" },
+  { id: "xmas_reindeer", name: "聖誕紅鼻馴鹿", cat: "festival", fest: "🎄 聖誕節", body: "tall", ear: "antler", tail: "puff" }
+];
+
+const COLOR_PALETTES = [
+  { name: "奶油白", primary: "#fffbeb", secondary: "#fde68a", cheek: "#fda4af" },
+  { name: "蜜桃粉", primary: "#fbcfe8", secondary: "#f472b6", cheek: "#fb7185" },
+  { name: "晴空藍", primary: "#bae6fd", secondary: "#38bdf8", cheek: "#f472b6" },
+  { name: "薄荷綠", primary: "#bbf7d0", secondary: "#4ade80", cheek: "#fb7185" },
+  { name: "薰衣草紫", primary: "#e9d5ff", secondary: "#c084fc", cheek: "#f472b6" },
+  { name: "焦糖棕", primary: "#fed7aa", secondary: "#d97706", cheek: "#fb7185" },
+  { name: "檸檬黃", primary: "#fef08a", secondary: "#eab308", cheek: "#fb7185" },
+  { name: "珊瑚橘", primary: "#ffedd5", secondary: "#fb923c", cheek: "#f43f5e" },
+  { name: "抹茶綠", primary: "#d9f99d", secondary: "#65a30d", cheek: "#fb7185" },
+  { name: "星空靛", primary: "#c7d2fe", secondary: "#6366f1", cheek: "#f472b6" },
+  { name: "草莓紅", primary: "#fecdd3", secondary: "#f43f5e", cheek: "#fda4af" },
+  { name: "銀月灰", primary: "#e2e8f0", secondary: "#94a3b8", cheek: "#f472b6" }
+];
+
+function hashString(str) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/**
+ * 根據單字產生確定性且豐富的動物基因（4,500字以上也不會單調重複）
+ */
+function generateAnimalGene(word, idx) {
+  const h1 = hashString(word.toLowerCase());
+  const h2 = hashString(word.toLowerCase() + "_palette");
+
+  // 決定稀有度與類別：約 14% 恐龍、10% 神話、10% 節慶限定、66% 現代可愛動物
+  const mod = h1 % 100;
+  let pool;
+  let rarity = "普通";
+  let income = 5;
+
+  if (mod < 10) {
+    pool = SPECIES_POOL.filter(s => s.cat === "festival");
+    rarity = "節慶限定";
+    income = 18;
+  } else if (mod < 20) {
+    pool = SPECIES_POOL.filter(s => s.cat === "myth");
+    rarity = "傳說神話";
+    income = 15;
+  } else if (mod < 34) {
+    pool = SPECIES_POOL.filter(s => s.cat === "dino");
+    rarity = "史前稀有";
+    income = 12;
+  } else {
+    pool = SPECIES_POOL.filter(s => s.cat === "modern");
+    rarity = "經典牧場";
+    income = 6;
+  }
+
+  const species = pool[h1 % pool.length];
+  const palette = COLOR_PALETTES[(h2 + idx) % COLOR_PALETTES.length];
+  const variantNum = ((h1 >> 8) % 9) + 1;
+
+  return {
+    species,
+    palette,
+    rarity,
+    income,
+    displayTitle: `${palette.name}${species.name}`,
+    code: `#${String(idx + 1).padStart(3, "0")}`
+  };
+}
+
+/* ==========================================================================
+   4. Google 試算表 CSV 解析器（支援方案一網址自動轉換與智慧表頭偵測）
+   ========================================================================== */
+function normalizeGoogleSheetUrl(rawUrl) {
+  const url = (rawUrl || "").trim();
+  if (!url) return "";
+
+  // 若已經是發布到網路的 pub?output=csv 或 export?format=csv，直接回傳
+  if (url.includes("output=csv") || url.includes("format=csv")) {
+    return url;
+  }
+
+  // 若老師貼的是「發布到網路」但選成網頁(pubhtml)，自動轉成 CSV
+  if (url.includes("/pubhtml")) {
+    return url.replace("/pubhtml", "/pub?output=csv");
+  }
+
+  // 若老師貼的是「一般分享連結」https://docs.google.com/spreadsheets/d/{ID}/edit...
+  const match = url.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+  if (match && match[1]) {
+    const gidMatch = url.match(/gid=([0-9]+)/);
+    const gidParam = gidMatch ? `&gid=${gidMatch[1]}` : "";
+    return `https://docs.google.com/spreadsheets/d/${match[1]}/export?format=csv${gidParam}`;
+  }
+
+  return url;
+}
+
+/**
+ * 標準 RFC4180 CSV 解析器（完整處理引號內逗號、換行與雙引號跳脫）
+ */
+function parseCSVText(text) {
+  const rows = [];
+  let row = [];
+  let cell = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    const next = text[i + 1];
+
+    if (inQuotes) {
+      if (ch === '"' && next === '"') {
+        cell += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        cell += ch;
+      }
+    } else {
+      if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ",") {
+        row.push(cell.trim());
+        cell = "";
+      } else if (ch === "\r" && next === "\n") {
+        row.push(cell.trim());
+        rows.push(row);
+        row = [];
+        cell = "";
+        i++;
+      } else if (ch === "\n" || ch === "\r") {
+        row.push(cell.trim());
+        rows.push(row);
+        row = [];
+        cell = "";
+      } else {
+        cell += ch;
+      }
+    }
+  }
+  if (cell.length > 0 || row.length > 0) {
+    row.push(cell.trim());
+    rows.push(row);
+  }
+  return rows;
+}
+
+/**
+ * 將二維 CSV 陣列轉換為單字庫物件陣列
+ * 自動偵測表頭所在列（相容我們 Excel 第 4 列為表頭，或第 1 列直接為表頭的試算表）
+ */
+function extractVocabularyFromRows(rows) {
+  let headerRowIdx = -1;
+  let colMap = { unit: -1, word: -1, kk: -1, pos: -1, zh: -1, ex: -1 };
+
+  for (let r = 0; r < Math.min(rows.length, 15); r++) {
+    const cells = rows[r].map(c => c.toLowerCase().replace(/\s+/g, ""));
+    const wIdx = cells.findIndex(c => c.includes("單字") || c === "word" || c.includes("vocabulary"));
+    const zIdx = cells.findIndex(c => c.includes("中文") || c.includes("釋義") || c === "meaning" || c === "definition");
+
+    if (wIdx !== -1 && zIdx !== -1) {
+      headerRowIdx = r;
+      colMap.word = wIdx;
+      colMap.zh = zIdx;
+      colMap.unit = cells.findIndex(c => c.includes("單元") || c === "unit");
+      colMap.kk = cells.findIndex(c => c.includes("kk") || c.includes("音標"));
+      colMap.pos = cells.findIndex(c => c.includes("詞性") || c === "pos");
+      colMap.ex = cells.findIndex(c => c.includes("例句") || c.includes("example"));
+      break;
+    }
+  }
+
+  if (headerRowIdx === -1) {
+    throw new Error("找不到「單字 (Word)」與「中文釋義」欄位，請確認試算表工作表是否包含單字表格。");
+  }
+
+  const result = [];
+  const seenWords = new Set();
+
+  for (let r = headerRowIdx + 1; r < rows.length; r++) {
+    const row = rows[r];
+    if (!row || row.length <= colMap.word) continue;
+
+    const rawWord = (row[colMap.word] || "").trim();
+    const rawZh = (row[colMap.zh] || "").trim();
+    if (!rawWord || !rawZh) continue;
+    // 排除統計列或非英文標題列
+    if (!/[a-zA-Z]/.test(rawWord)) continue;
+
+    const cleanKey = rawWord.toLowerCase();
+    if (seenWords.has(cleanKey)) continue;
+    seenWords.add(cleanKey);
+
+    const unitVal = colMap.unit !== -1 && row[colMap.unit] ? row[colMap.unit].trim() : "Unit 1";
+    const kkVal = colMap.kk !== -1 && row[colMap.kk] ? row[colMap.kk].trim() : "";
+    const posVal = colMap.pos !== -1 && row[colMap.pos] ? row[colMap.pos].trim() : "";
+    const exVal = colMap.ex !== -1 && row[colMap.ex] ? row[colMap.ex].trim() : `Let's learn the word "${rawWord}" in our ranch!`;
+
+    result.push({
+      unit: unitVal,
+      word: rawWord,
+      kk: kkVal,
+      pos: posVal,
+      zh: rawZh,
+      ex: exVal
+    });
+  }
+
+  if (result.length === 0) {
+    throw new Error("試算表中沒有解析到有效英文單字，請檢查工作表內容。");
+  }
+
+  return result;
+}
+
+/* ==========================================================================
+   5. 遊戲全域狀態與資料庫建構
+   ========================================================================== */
+const STORAGE_KEY_SAVE = "wordRanch_save_v3";
+const STORAGE_KEY_CLOUD_URL = "wordRanch_cloudUrl_v3";
+const STORAGE_KEY_CACHED_WORDS = "wordRanch_cachedWords_v3";
+
+let wordDatabase = []; // 完整單字物件清單（含 cards 與 gene）
+let unitList = [];     // 所有單元名稱列表
+let currentUnit = "";  // 目前牌庫選取的單元
+let cardFilter = "all";
+let selectedSlots = [null, null, null]; // 育種槽位中的卡牌物件
+
+let gameState = {
+  coins: 120,
+  unlockedWords: {}, // { wordLower: { unlockedAt, grazing: true/false } }
+};
+
+let dexPage = 1;
+const DEX_PAGE_SIZE = 36;
+
+function buildDatabaseFromRawList(rawList) {
+  const unitsSet = new Set();
+  wordDatabase = rawList.map((item, index) => {
+    const cards = decomposeWordToCards(item.word, item.zh);
+    const gene = generateAnimalGene(item.word, index);
+    const uName = item.unit || "Unit 1";
+    unitsSet.add(uName);
+    return {
+      ...item,
+      unit: uName,
+      wordLower: item.word.toLowerCase(),
+      cards,
+      gene
+    };
+  });
+
+  unitList = Array.from(unitsSet);
+  if (!unitList.includes(currentUnit)) {
+    currentUnit = unitList[0] || "Unit 1";
+  }
+
+  // 確保至少預設送 1 隻小動物在牧場散步（若是全新存檔）
+  if (Object.keys(gameState.unlockedWords).length === 0 && wordDatabase.length > 0) {
+    const starter = wordDatabase[0];
+    gameState.unlockedWords[starter.wordLower] = { unlockedAt: Date.now(), grazing: true };
+    saveGameState();
+  }
+
+  populateUnitSelectors();
+  rebuildPastureAnimals();
+  renderDeck();
+  updateTopStats();
+}
+
+function loadGameState() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY_SAVE);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (typeof parsed.coins === "number") gameState.coins = parsed.coins;
+      if (parsed.unlockedWords && typeof parsed.unlockedWords === "object") {
+        gameState.unlockedWords = parsed.unlockedWords;
+      }
+    }
+  } catch (e) {
+    console.warn("讀取存檔失敗:", e);
+  }
+}
+
+function saveGameState() {
+  try {
+    localStorage.setItem(STORAGE_KEY_SAVE, JSON.stringify(gameState));
+  } catch (e) {
+    console.warn("儲存進度失敗:", e);
+  }
+}
+
+/* ==========================================================================
+   6. 雲端 Google 試算表同步控制
+   ========================================================================== */
+async function syncFromGoogleSheet(silent = false) {
+  const inputEl = document.getElementById("sheetUrlInput");
+  const rawUrl = inputEl.value.trim();
+  if (!rawUrl) {
+    showToast("⚠️ 請先貼上 Google 試算表網址！");
+    return;
+  }
+
+  const csvUrl = normalizeGoogleSheetUrl(rawUrl);
+  const dot = document.getElementById("syncDot");
+  const statusMsg = document.getElementById("cloudStatusMsg");
+
+  dot.className = "sync-dot loading";
+  statusMsg.textContent = "⏳ 正在從 Google 試算表同步最新單字庫...";
+
+  try {
+    const response = await fetch(csvUrl, { cache: "no-store" });
+    if (!response.ok) {
+      throw new Error(`HTTP 錯誤 (${response.status})，請確認試算表已「發布到網路」或設為知道連結者可檢視。`);
+    }
+    const csvText = await response.text();
+    if (csvText.trim().startsWith("<!DOCTYPE html") || csvText.trim().startsWith("<html")) {
+      throw new Error("回傳內容為網頁而非 CSV，請在 Google 試算表點選「檔案 → 共用 → 發布到網路 → 選擇 CSV 格式」。");
+    }
+
+    const rows = parseCSVText(csvText);
+    const parsedWords = extractVocabularyFromRows(rows);
+
+    localStorage.setItem(STORAGE_KEY_CLOUD_URL, rawUrl);
+    localStorage.setItem(STORAGE_KEY_CACHED_WORDS, JSON.stringify(parsedWords));
+
+    buildDatabaseFromRawList(parsedWords);
+
+    dot.className = "sync-dot cloud";
+    document.getElementById("dbSourceLabel").textContent = `雲端試算表 (${parsedWords.length}字 / ${unitList.length}單元)`;
+    statusMsg.innerHTML = `✅ <strong>同步成功！</strong>已載入 <strong>${parsedWords.length} 個單字</strong>（共 ${unitList.length} 個單元），並快取至瀏覽器供離線使用。`;
+
+    if (!silent) {
+      showToast(`🎉 成功同步 Google 試算表：共 ${parsedWords.length} 個單字！`);
+      closeModal("cloudModal");
+    }
+  } catch (err) {
+    dot.className = "sync-dot";
+    statusMsg.innerHTML = `❌ <strong>同步失敗：</strong>${err.message}`;
+    if (!silent) showToast("❌ 試算表讀取失敗，請查看設定視窗提示");
+  }
+}
+
+function resetToBuiltinDeck() {
+  localStorage.removeItem(STORAGE_KEY_CLOUD_URL);
+  localStorage.removeItem(STORAGE_KEY_CACHED_WORDS);
+  document.getElementById("sheetUrlInput").value = "";
+  buildDatabaseFromRawList(BUILTIN_WORDS);
+  document.getElementById("syncDot").className = "sync-dot";
+  document.getElementById("dbSourceLabel").textContent = `內建示範題庫 (${BUILTIN_WORDS.length}字)`;
+  document.getElementById("cloudStatusMsg").textContent = `已恢復為內建《Level 3 Unit 1～Unit 3》示範題庫（共 ${BUILTIN_WORDS.length} 字）。`;
+  showToast("↩️ 已恢復內建示範題庫");
+}
+
+/* ==========================================================================
+   7. 單元牌庫與孵化配種互動邏輯
+   ========================================================================== */
+function populateUnitSelectors() {
+  const unitSel = document.getElementById("unitSelect");
+  const dexSel = document.getElementById("dexUnitFilter");
+
+  unitSel.innerHTML = "";
+  dexSel.innerHTML = `<option value="all">全部單元 (${wordDatabase.length}字)</option>`;
+
+  unitList.forEach(u => {
+    const wordsInUnit = wordDatabase.filter(w => w.unit === u);
+    const unlockedInUnit = wordsInUnit.filter(w => gameState.unlockedWords[w.wordLower]).length;
+
+    const opt1 = document.createElement("option");
+    opt1.value = u;
+    opt1.textContent = `${u} (${unlockedInUnit}/${wordsInUnit.length}字)`;
+    if (u === currentUnit) opt1.selected = true;
+    unitSel.appendChild(opt1);
+
+    const opt2 = document.createElement("option");
+    opt2.value = u;
+    opt2.textContent = `${u} (${wordsInUnit.length}字)`;
+    dexSel.appendChild(opt2);
+  });
+
+  updateUnitProgressText();
+}
+
+function updateUnitProgressText() {
+  const wordsInUnit = wordDatabase.filter(w => w.unit === currentUnit);
+  const unlockedInUnit = wordsInUnit.filter(w => gameState.unlockedWords[w.wordLower]).length;
+  document.getElementById("unitProgressText").textContent = `進度：${unlockedInUnit}/${wordsInUnit.length}`;
+}
+
+function onUnitChange() {
+  currentUnit = document.getElementById("unitSelect").value;
+  clearSlots();
+  updateUnitProgressText();
+  renderDeck();
+}
+
+function setCardFilter(filter, btnEl) {
+  cardFilter = filter;
+  document.querySelectorAll(".pill-btn").forEach(b => b.classList.remove("active"));
+  btnEl.classList.add("active");
+  renderDeck();
+}
+
+function renderDeck() {
+  const tray = document.getElementById("cardTray");
+  tray.innerHTML = "";
+
+  const wordsInUnit = wordDatabase.filter(w => w.unit === currentUnit);
+  const cardMap = new Map();
+
+  // 收集本單元所有單字的詞綴／字根卡（去重並標記是否有尚未解鎖的關聯單字）
+  wordsInUnit.forEach(wObj => {
+    const isUnlocked = !!gameState.unlockedWords[wObj.wordLower];
+    wObj.cards.forEach(c => {
+      if (!cardMap.has(c.key)) {
+        cardMap.set(c.key, { ...c, hasLockedTarget: !isUnlocked });
+      } else if (!isUnlocked) {
+        cardMap.get(c.key).hasLockedTarget = true;
+      }
+    });
+  });
+
+  let cards = Array.from(cardMap.values());
+  if (cardFilter !== "all") {
+    cards = cards.filter(c => c.type === cardFilter);
+  }
+
+  // 排序：字首 -> 字根 -> 字尾，同類按字母序
+  const typeOrder = { prefix: 1, root: 2, suffix: 3 };
+  cards.sort((a, b) => (typeOrder[a.type] - typeOrder[b.type]) || a.label.localeCompare(b.label));
+
+  cards.forEach(card => {
+    const el = document.createElement("div");
+    el.className = `affix-card type-${card.type}`;
+    const typeName = card.type === "prefix" ? "字首" : card.type === "suffix" ? "字尾" : "字根";
+
+    el.innerHTML = `
+      <div class="card-top">
+        <span class="badge-type">${typeName}</span>
+        <span>${card.hasLockedTarget ? "✨" : "✓"}</span>
+      </div>
+      <div class="card-morpheme">${card.label}</div>
+      <div class="card-gloss">${card.gloss}</div>
+    `;
+    el.onclick = () => assignCardToSlot(card);
+    tray.appendChild(el);
+  });
+}
+
+function assignCardToSlot(card) {
+  const emptyIdx = selectedSlots.findIndex(s => s === null);
+  if (emptyIdx === -1) {
+    showToast("育種槽位已滿（最多 3 張），請先點擊槽位移除或按清空");
+    return;
+  }
+  selectedSlots[emptyIdx] = card;
+  updateIncubatorUI();
+}
+
+function removeSlot(idx) {
+  if (selectedSlots[idx]) {
+    selectedSlots[idx] = null;
+    // 將後面槽位往前遞補，保持整齊
+    const compacted = selectedSlots.filter(s => s !== null);
+    selectedSlots = [compacted[0] || null, compacted[1] || null, compacted[2] || null];
+    updateIncubatorUI();
+  }
+}
+
+function clearSlots() {
+  selectedSlots = [null, null, null];
+  updateIncubatorUI();
+}
+
+function findMatchingWordFromSlots() {
+  const active = selectedSlots.filter(s => s !== null);
+  if (active.length < 2) return null;
+
+  const chosenKeys = active.map(c => c.key);
+
+  // 優先在目前單元尋找完全符合詞綴組合的單字（允許順序彈性或精準順序）
+  const searchPool = [
+    ...wordDatabase.filter(w => w.unit === currentUnit),
+    ...wordDatabase.filter(w => w.unit !== currentUnit)
+  ];
+
+  for (const wObj of searchPool) {
+    if (wObj.cards.length !== chosenKeys.length) continue;
+    const targetKeys = wObj.cards.map(c => c.key);
+    if (targetKeys.every((k, i) => k === chosenKeys[i])) {
+      return wObj;
+    }
+  }
+  return null;
+}
+
+function updateIncubatorUI() {
+  for (let i = 0; i < 3; i++) {
+    const slotEl = document.getElementById(`slot${i}`);
+    const card = selectedSlots[i];
+    if (card) {
+      slotEl.classList.add("filled");
+      const typeName = card.type === "prefix" ? "字首" : card.type === "suffix" ? "字尾" : "字根";
+      slotEl.innerHTML = `
+        <span class="slot-tag">${typeName} (點擊移除)</span>
+        <span class="slot-val">${card.label}</span>
+      `;
+    } else {
+      slotEl.classList.remove("filled");
+      slotEl.innerHTML = `
+        <span class="slot-tag">槽位 ${i + 1}${i === 2 ? " (選填)" : ""}</span>
+        <span class="slot-val">+ 選牌</span>
+      `;
+    }
+  }
+
+  const matched = findMatchingWordFromSlots();
+  const previewEl = document.getElementById("breedPreview");
+  const btnHatch = document.getElementById("btnHatch");
+
+  if (matched) {
+    const already = !!gameState.unlockedWords[matched.wordLower];
+    btnHatch.disabled = false;
+    previewEl.innerHTML = `
+      <span style="font-size:22px;">${already ? "🐾" : "✨"}</span>
+      <div>
+        <div style="font-size:13px;font-weight:900;color:#15803d;">
+          可合成：${matched.word} <span style="font-weight:700;color:#475569;">${matched.kk}</span>
+        </div>
+        <div style="font-size:11px;font-weight:800;color:#78350f;">
+          ${matched.zh} → 【${matched.gene.displayTitle}】${already ? "(已解鎖，可領互動獎勵)" : "(新物種！)"}
+        </div>
+      </div>
+    `;
+  } else {
+    btnHatch.disabled = true;
+    const filledCount = selectedSlots.filter(Boolean).length;
+    previewEl.innerHTML = `
+      <span style="font-size:20px;">🥚</span>
+      <div style="font-size:12px;font-weight:800;color:#78350f;">
+        ${filledCount < 2 ? "請放入至少 2 張詞綴／字根卡" : "這組詞綴尚未組成有效單字，試試看「💡 提示」"}
+      </div>
+    `;
+  }
+}
+
+function hatchWord() {
+  const matched = findMatchingWordFromSlots();
+  if (!matched) return;
+
+  speakWord(matched.word);
+  const isNew = !gameState.unlockedWords[matched.wordLower];
+
+  if (isNew) {
+    const currentGrazing = getGrazingWords().length;
+    gameState.unlockedWords[matched.wordLower] = {
+      unlockedAt: Date.now(),
+      grazing: currentGrazing < 100
+    };
+    gameState.coins += 15;
+    saveGameState();
+    rebuildPastureAnimals();
+    populateUnitSelectors();
+    renderDeck();
+    updateTopStats();
+    showToast(`🎉 孵化成功！【${matched.gene.displayTitle}】(${matched.word}) 加入牧場！+15🪙`);
+    openWordDetail(matched);
+  } else {
+    gameState.coins += 5;
+    saveGameState();
+    updateTopStats();
+    showToast(`🔊 複習單字 ${matched.word}（${matched.zh}）！獲得 +5🪙`);
+  }
+
+  clearSlots();
+}
+
+function giveBreedHint() {
+  if (gameState.coins < 10) {
+    showToast("⚠️ 金幣不足 10 枚，點擊牧場動物或玩聽音特訓賺金幣吧！");
+    return;
+  }
+
+  const wordsInUnit = wordDatabase.filter(w => w.unit === currentUnit);
+  const locked = wordsInUnit.filter(w => !gameState.unlockedWords[w.wordLower]);
+  const targetPool = locked.length > 0 ? locked : wordsInUnit;
+  if (targetPool.length === 0) return;
+
+  gameState.coins -= 10;
+  saveGameState();
+  updateTopStats();
+
+  const target = targetPool[Math.floor(Math.random() * targetPool.length)];
+  selectedSlots = [
+    target.cards[0] || null,
+    target.cards[1] || null,
+    target.cards[2] || null
+  ];
+  updateIncubatorUI();
+  showToast(`💡 已為你填入「${target.zh}」的構詞配方，點擊「孵化單字」即可完成！`);
+}
+
+/* ==========================================================================
+   8. 語音朗讀引擎 (Web Speech API 雙重備援)
+   ========================================================================== */
+function speakWord(text) {
+  try {
+    if (!("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = "en-US";
+    utter.rate = 0.92;
+    window.speechSynthesis.speak(utter);
+  } catch (e) {
+    console.warn("語音播放受限:", e);
+  }
+}
+
+/* ==========================================================================
+   9. 牧場 Q 版有手有腳向量動物繪圖與動畫引擎 (同場上限 100 隻優化)
+   ========================================================================== */
+const canvas = document.getElementById("ranchCanvas");
+const ctx = canvas.getContext("2d");
+let pastureAnimals = [];
+let floatingCoins = [];
+let clouds = [
+  { x: 0.15, y: 0.14, s: 1.0, v: 0.008 },
+  { x: 0.55, y: 0.10, s: 0.8, v: 0.005 },
+  { x: 0.85, y: 0.18, s: 1.15, v: 0.007 }
+];
+
+function resizeCanvas() {
+  const container = document.getElementById("pastureContainer");
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = container.clientWidth * dpr;
+  canvas.height = container.clientHeight * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener("resize", resizeCanvas);
+
+function getGrazingWords() {
+  return wordDatabase.filter(w => {
+    const st = gameState.unlockedWords[w.wordLower];
+    return st && st.grazing;
+  });
+}
+
+function rebuildPastureAnimals() {
+  const grazingList = getGrazingWords().slice(0, 100);
+  const w = canvas.clientWidth || 800;
+  const h = canvas.clientHeight || 400;
+  const horizonY = h * 0.42;
+
+  pastureAnimals = grazingList.map((wObj, idx) => {
+    const existing = pastureAnimals.find(a => a.wordObj.wordLower === wObj.wordLower);
+    if (existing) return existing;
+
+    return {
+      wordObj: wObj,
+      x: 60 + Math.random() * Math.max(100, w - 120),
+      y: horizonY + 35 + Math.random() * Math.max(60, h - horizonY - 85),
+      vx: (Math.random() < 0.5 ? -1 : 1) * (18 + Math.random() * 20),
+      vy: (Math.random() - 0.5) * 10,
+      dir: Math.random() < 0.5 ? 1 : -1,
+      phase: Math.random() * Math.PI * 2,
+      hopTimer: 0
+    };
+  });
+}
+
+/**
+ * 繪製有手有腳、會走路擺動的 Q 版可愛向量動物
+ */
+function drawCuteCreature(c, x, y, scale, phase, dir, wordObj) {
+  const { species, palette } = wordObj.gene;
+  const walkSwing = Math.sin(phase * 6) * 5;
+  const bounce = Math.abs(Math.sin(phase * 6)) * 3.5;
+
+  c.save();
+  c.translate(x, y - bounce);
+
+  // 腳底柔和陰影
+  c.fillStyle = "rgba(20, 83, 45, 0.22)";
+  c.beginPath();
+  c.ellipse(0, 22 * scale + bounce, 18 * scale, 6 * scale, 0, 0, Math.PI * 2);
+  c.fill();
+
+  c.save();
+  c.scale(dir * scale, scale);
+
+  // 尾巴
+  c.strokeStyle = "#451a03";
+  c.lineWidth = 2.2;
+  c.fillStyle = palette.secondary;
+  if (species.tail === "bushy" || species.tail === "multi" || species.tail === "flame") {
+    c.beginPath();
+    c.ellipse(-18, 4, 10, 7, -0.4, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+  } else if (species.tail === "heavy" || species.tail === "spiketail" || species.tail === "club") {
+    c.beginPath();
+    c.moveTo(-12, 8);
+    c.quadraticCurveTo(-28, 12, -30, 2);
+    c.quadraticCurveTo(-22, 0, -12, 2);
+    c.fill();
+    c.stroke();
+  } else if (species.tail !== "none") {
+    c.beginPath();
+    c.arc(-16, 6, 4.5, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+  }
+
+  // 後腳 (有腳丫！)
+  c.fillStyle = palette.secondary;
+  c.beginPath();
+  c.roundRect(-9 - walkSwing * 0.6, 12, 7, 10, 3.5);
+  c.roundRect(4 + walkSwing * 0.6, 12, 7, 10, 3.5);
+  c.fill();
+  c.stroke();
+
+  // 身體主體
+  c.fillStyle = palette.primary;
+  c.beginPath();
+  if (species.body === "tall") {
+    c.roundRect(-13, -18, 26, 33, 13);
+  } else if (species.body === "dino") {
+    c.roundRect(-15, -14, 30, 29, 14);
+  } else {
+    c.roundRect(-16, -12, 32, 27, 13.5);
+  }
+  c.fill();
+  c.stroke();
+
+  // 肚皮色塊
+  c.fillStyle = "#ffffff";
+  c.beginPath();
+  c.ellipse(3, 3, 9, 8, 0, 0, Math.PI * 2);
+  c.fill();
+
+  // 小手臂 (有手手！)
+  c.fillStyle = palette.primary;
+  c.beginPath();
+  c.roundRect(4 - walkSwing * 0.5, 0, 10, 6, 3);
+  c.fill();
+  c.stroke();
+
+  // 頭部特徵（耳朵 / 恐龍背鰭 / 獨角 / 節慶帽）
+  const headY = species.body === "tall" ? -18 : -11;
+  c.fillStyle = palette.secondary;
+
+  if (species.ear === "long") {
+    c.beginPath();
+    c.ellipse(-4, headY - 11, 4, 11, -0.15, 0, Math.PI * 2);
+    c.ellipse(5, headY - 11, 4, 11, 0.15, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+  } else if (species.ear === "unihorn" || species.ear === "horn" || species.ear === "winghorn") {
+    c.fillStyle = "#facc15";
+    c.beginPath();
+    c.moveTo(4, headY - 4);
+    c.lineTo(10, headY - 17);
+    c.lineTo(13, headY - 3);
+    c.closePath();
+    c.fill();
+    c.stroke();
+  } else if (species.ear === "crown" || species.ear === "comb" || species.ear === "plates" || species.ear === "ridge") {
+    c.fillStyle = "#f43f5e";
+    c.beginPath();
+    c.moveTo(-6, headY - 3);
+    c.lineTo(-2, headY - 12);
+    c.lineTo(3, headY - 4);
+    c.lineTo(8, headY - 12);
+    c.lineTo(11, headY - 3);
+    c.closePath();
+    c.fill();
+    c.stroke();
+  } else if (species.ear !== "none") {
+    c.beginPath();
+    c.arc(-6, headY - 4, 5, 0, Math.PI * 2);
+    c.arc(7, headY - 4, 5, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+  }
+
+  // Q 版大眼睛與腮紅
+  c.fillStyle = "#1e293b";
+  c.beginPath();
+  c.arc(8, headY + 2, 2.3, 0, Math.PI * 2);
+  c.fill();
+
+  // 眼睛高光
+  c.fillStyle = "#ffffff";
+  c.beginPath();
+  c.arc(8.8, headY + 1.2, 0.9, 0, Math.PI * 2);
+  c.fill();
+
+  // 腮紅
+  c.fillStyle = palette.cheek;
+  c.beginPath();
+  c.ellipse(6, headY + 6, 3.2, 2, 0, 0, Math.PI * 2);
+  c.fill();
+
+  // 微笑嘴巴
+  c.strokeStyle = "#451a03";
+  c.lineWidth = 1.6;
+  c.beginPath();
+  c.arc(11, headY + 5, 2.5, 0.2, Math.PI * 0.85);
+  c.stroke();
+
+  c.restore();
+
+  // 頭頂單字名牌膠囊
+  const label = wordObj.word;
+  c.font = "800 11px sans-serif";
+  const textW = c.measureText(label).width;
+  const pillW = textW + 12;
+  const pillY = (species.body === "tall" ? -38 : -31) * scale;
+
+  c.fillStyle = "rgba(255, 255, 255, 0.92)";
+  c.strokeStyle = "#78350f";
+  c.lineWidth = 1.5;
+  c.beginPath();
+  c.roundRect(-pillW / 2, pillY - 9, pillW, 17, 8.5);
+  c.fill();
+  c.stroke();
+
+  c.fillStyle = "#451a03";
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.fillText(label, 0, pillY);
+
+  c.restore();
+}
+
+function drawRanchBackground(w, h) {
+  const horizonY = h * 0.42;
+
+  // 天空漸層
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+  skyGrad.addColorStop(0, "#7dd3fc");
+  skyGrad.addColorStop(1, "#e0f2fe");
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, w, horizonY);
+
+  // 太陽
+  ctx.fillStyle = "#fde047";
+  ctx.beginPath();
+  ctx.arc(w - 75, 58, 28, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 飄動白雲
+  ctx.fillStyle = "rgba(255,255,255,0.85)";
+  clouds.forEach(cl => {
+    const cx = cl.x * w;
+    const cy = cl.y * h;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 18 * cl.s, 0, Math.PI * 2);
+    ctx.arc(cx + 16 * cl.s, cy - 4 * cl.s, 22 * cl.s, 0, Math.PI * 2);
+    ctx.arc(cx + 34 * cl.s, cy, 16 * cl.s, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // 遠方山丘
+  ctx.fillStyle = "#86efac";
+  ctx.beginPath();
+  ctx.moveTo(0, horizonY);
+  ctx.quadraticCurveTo(w * 0.25, horizonY - 45, w * 0.55, horizonY);
+  ctx.quadraticCurveTo(w * 0.8, horizonY - 38, w, horizonY);
+  ctx.fill();
+
+  // 牧場草地
+  const grassGrad = ctx.createLinearGradient(0, horizonY, 0, h);
+  grassGrad.addColorStop(0, "#4ade80");
+  grassGrad.addColorStop(1, "#22c55e");
+  ctx.fillStyle = grassGrad;
+  ctx.fillRect(0, horizonY, w, h - horizonY);
+
+  // 溫馨木柵欄
+  ctx.fillStyle = "#b45309";
+  ctx.strokeStyle = "#78350f";
+  ctx.lineWidth = 2;
+  ctx.fillRect(0, horizonY - 8, w, 5);
+  for (let fx = 20; fx < w; fx += 55) {
+    ctx.beginPath();
+    ctx.roundRect(fx, horizonY - 18, 8, 22, 3);
+    ctx.fill();
+    ctx.stroke();
+  }
+}
+
+let lastTime = 0;
+function animateLoop(timestamp) {
+  const dt = Math.min((timestamp - lastTime) / 1000, 0.05) || 0.016;
+  lastTime = timestamp;
+
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  const horizonY = h * 0.42;
+
+  // 更新白雲
+  clouds.forEach(cl => {
+    cl.x += cl.v * dt;
+    if (cl.x > 1.15) cl.x = -0.15;
+  });
+
+  // 更新動物散步
+  pastureAnimals.forEach(a => {
+    a.phase += dt;
+    a.x += a.vx * dt;
+    a.y += a.vy * dt;
+
+    if (a.x < 45) { a.x = 45; a.vx = Math.abs(a.vx); }
+    if (a.x > w - 45) { a.x = w - 45; a.vx = -Math.abs(a.vx); }
+    if (a.y < horizonY + 28) { a.y = horizonY + 28; a.vy = Math.abs(a.vy); }
+    if (a.y > h - 32) { a.y = h - 32; a.vy = -Math.abs(a.vy); }
+
+    if (Math.random() < 0.008) {
+      a.vx = (Math.random() < 0.5 ? -1 : 1) * (16 + Math.random() * 22);
+      a.vy = (Math.random() - 0.5) * 12;
+    }
+    a.dir = a.vx >= 0 ? 1 : -1;
+  });
+
+  // 依 Y 座標排序做出前後景深
+  pastureAnimals.sort((a, b) => a.y - b.y);
+
+  ctx.clearRect(0, 0, w, h);
+  drawRanchBackground(w, h);
+
+  pastureAnimals.forEach(a => {
+    drawCuteCreature(ctx, a.x, a.y, 1.0, a.phase, a.dir, a.wordObj);
+  });
+
+  // 浮動金幣特效
+  floatingCoins = floatingCoins.filter(fc => {
+    fc.y -= 35 * dt;
+    fc.alpha -= 0.9 * dt;
+    if (fc.alpha <= 0) return false;
+    ctx.save();
+    ctx.globalAlpha = fc.alpha;
+    ctx.font = "900 14px sans-serif";
+    ctx.fillStyle = "#fef08a";
+    ctx.strokeStyle = "#78350f";
+    ctx.lineWidth = 3;
+    ctx.strokeText(fc.text, fc.x, fc.y);
+    ctx.fillText(fc.text, fc.x, fc.y);
+    ctx.restore();
+    return true;
+  });
+
+  requestAnimationFrame(animateLoop);
+}
+
+// 點擊牧場動物互動（發音 + 顯示中文 + 掉金幣）
+canvas.addEventListener("click", (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+
+  for (let i = pastureAnimals.length - 1; i >= 0; i--) {
+    const a = pastureAnimals[i];
+    if (Math.hypot(mx - a.x, my - a.y) < 34) {
+      speakWord(a.wordObj.word);
+      gameState.coins += 2;
+      saveGameState();
+      updateTopStats();
+      floatingCoins.push({ x: a.x - 16, y: a.y - 36, text: `+2🪙 ${a.wordObj.zh}`, alpha: 1 });
+      return;
+    }
+  }
+});
+
+// 每 10 秒自動掛機產幣（包含牧場 + 穀倉所有已解鎖動物）
+setInterval(() => {
+  const income = calculateTotalIncomePer10s();
+  if (income > 0) {
+    gameState.coins += income;
+    saveGameState();
+    updateTopStats();
+  }
+}, 10000);
+
+function calculateTotalIncomePer10s() {
+  let sum = 0;
+  wordDatabase.forEach(w => {
+    if (gameState.unlockedWords[w.wordLower]) {
+      sum += w.gene.income;
+    }
+  });
+  return sum;
+}
+
+function collectAllCoins() {
+  const bonus = Math.max(5, Math.floor(calculateTotalIncomePer10s() * 0.5));
+  gameState.coins += bonus;
+  saveGameState();
+  updateTopStats();
+  showToast(`✨ 收取牧場愛心結晶！獲得 +${bonus} 🪙`);
+}
+
+function updateTopStats() {
+  const unlockedTotal = Object.keys(gameState.unlockedWords).filter(k =>
+    wordDatabase.some(w => w.wordLower === k)
+  ).length;
+  const grazingNum = getGrazingWords().slice(0, 100).length;
+
+  document.getElementById("coinCount").textContent = gameState.coins;
+  document.getElementById("unlockedCount").textContent = unlockedTotal;
+  document.getElementById("totalWordCount").textContent = wordDatabase.length;
+  document.getElementById("grazingCount").textContent = grazingNum;
+  document.getElementById("incomeRate").textContent = calculateTotalIncomePer10s();
+}
+
+/* ==========================================================================
+   10. 圖鑑分頁與動物詳情視窗（支援 4,500 字流暢瀏覽）
+   ========================================================================== */
+function renderDex() {
+  const query = document.getElementById("dexSearchInput").value.trim().toLowerCase();
+  const unitFilter = document.getElementById("dexUnitFilter").value;
+  const catFilter = document.getElementById("dexCategoryFilter").value;
+
+  const filtered = wordDatabase.filter(w => {
+    const st = gameState.unlockedWords[w.wordLower];
+    if (unitFilter !== "all" && w.unit !== unitFilter) return false;
+    if (catFilter === "unlocked" && !st) return false;
+    if (catFilter === "grazing" && (!st || !st.grazing)) return false;
+    if (catFilter === "dino" && w.gene.species.cat !== "dino") return false;
+    if (catFilter === "myth" && w.gene.species.cat !== "myth") return false;
+    if (catFilter === "festival" && w.gene.species.cat !== "festival") return false;
+
+    if (query) {
+      return w.wordLower.includes(query) || w.zh.includes(query);
+    }
+    return true;
+  });
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / DEX_PAGE_SIZE));
+  if (dexPage > totalPages) dexPage = totalPages;
+
+  const start = (dexPage - 1) * DEX_PAGE_SIZE;
+  const pageItems = filtered.slice(start, start + DEX_PAGE_SIZE);
+
+  document.getElementById("dexSummaryText").textContent =
+    `共篩選出 ${filtered.length} 筆單字（第 ${dexPage} / ${totalPages} 頁）`;
+
+  const grid = document.getElementById("dexGrid");
+  grid.innerHTML = "";
+
+  pageItems.forEach(wObj => {
+    const st = gameState.unlockedWords[wObj.wordLower];
+    const unlocked = !!st;
+    const item = document.createElement("div");
+    item.className = `dex-item ${unlocked ? "unlocked" : "locked"}`;
+
+    const svgThumb = createMiniAnimalSVG(wObj, unlocked);
+    item.innerHTML = `
+      <span class="dex-badge">${wObj.unit}</span>
+      ${unlocked && st.grazing ? `<span class="dex-grazing-tag">放牧中</span>` : ""}
+      <div style="margin-top:12px;">${svgThumb}</div>
+      <div class="dex-word">${wObj.word}</div>
+      <div class="dex-kk">${wObj.kk}</div>
+      <div class="dex-zh">${unlocked ? wObj.zh : "？？？ (尚未孵化)"}</div>
+      <div style="font-size:10px;color:#64748b;font-weight:700;">
+        ${wObj.gene.species.fest || wObj.gene.rarity}
+      </div>
+    `;
+    item.onclick = () => openWordDetail(wObj);
+    grid.appendChild(item);
+  });
+
+  const pag = document.getElementById("dexPagination");
+  pag.innerHTML = `
+    <button class="btn-sub" ${dexPage <= 1 ? "disabled" : ""} onclick="dexPage--;renderDex()">◀ 上一頁</button>
+    <span style="font-size:13px;font-weight:800;">第 ${dexPage} / ${totalPages} 頁</span>
+    <button class="btn-sub" ${dexPage >= totalPages ? "disabled" : ""} onclick="dexPage++;renderDex()">下一頁 ▶</button>
+  `;
+}
+
+function createMiniAnimalSVG(wObj, unlocked) {
+  if (!unlocked) {
+    return `<svg width="56" height="56" viewBox="0 0 60 60">
+      <ellipse cx="30" cy="34" rx="18" ry="22" fill="#cbd5e1" stroke="#64748b" stroke-width="2.5"/>
+      <text x="30" y="40" text-anchor="middle" font-size="18" font-weight="900" fill="#475569">?</text>
+    </svg>`;
+  }
+  const { palette } = wObj.gene;
+  return `<svg width="56" height="56" viewBox="0 0 60 60">
+    <circle cx="19" cy="16" r="6" fill="${palette.secondary}" stroke="#451a03" stroke-width="2"/>
+    <circle cx="41" cy="16" r="6" fill="${palette.secondary}" stroke="#451a03" stroke-width="2"/>
+    <rect x="14" y="16" width="32" height="30" rx="14" fill="${palette.primary}" stroke="#451a03" stroke-width="2.5"/>
+    <circle cx="24" cy="29" r="2.5" fill="#1e293b"/>
+    <circle cx="36" cy="29" r="2.5" fill="#1e293b"/>
+    <ellipse cx="20" cy="34" rx="3" ry="2" fill="${palette.cheek}"/>
+    <ellipse cx="40" cy="34" rx="3" ry="2" fill="${palette.cheek}"/>
+    <path d="M27 35 Q30 38 33 35" stroke="#451a03" stroke-width="2" fill="none"/>
+  </svg>`;
+}
+
+function openWordDetail(wObj) {
+  const st = gameState.unlockedWords[wObj.wordLower];
+  const unlocked = !!st;
+
+  document.getElementById("detailTitle").textContent = `${wObj.unit}・${wObj.gene.displayTitle}`;
+  const chipsHtml = wObj.cards.map(c =>
+    `<span class="m-chip">${c.label} <small style="color:#64748b;">(${c.gloss})</small></span>`
+  ).join(" + ");
+
+  document.getElementById("detailBody").innerHTML = `
+    <div class="detail-card">
+      ${createMiniAnimalSVG(wObj, unlocked)}
+      <div style="font-size:24px;font-weight:900;color:#0f172a;">${wObj.word}</div>
+      <div style="font-size:14px;color:#64748b;font-weight:700;">${wObj.kk} ${wObj.pos}</div>
+      <div style="font-size:18px;font-weight:900;color:#b45309;">${wObj.zh}</div>
+      <div class="morpheme-breakdown">${chipsHtml}</div>
+      <div style="background:#fef3c7;padding:10px 12px;border-radius:12px;font-size:13px;color:#451a03;line-height:1.5;width:100%;">
+        <strong>📖 例句：</strong>${wObj.ex}
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:6px;">
+        <button class="btn-primary" onclick="speakWord('${wObj.word.replace(/'/g, "\\'")}')">🔊 朗讀單字</button>
+        ${unlocked ? `
+          <button class="btn-secondary" onclick="toggleGrazing('${wObj.wordLower}')">
+            ${st.grazing ? "🏠 送回大穀倉休息" : "🏡 放到牧場草地散步"}
+          </button>
+        ` : `
+          <button class="btn-hatch" onclick="jumpToBreedWord('${wObj.wordLower}')">🐣 前往工作台配種</button>
+        `}
+      </div>
+    </div>
+  `;
+  openModal("detailModal");
+  if (unlocked) speakWord(wObj.word);
+}
+
+function toggleGrazing(wordLower) {
+  const st = gameState.unlockedWords[wordLower];
+  if (!st) return;
+  if (!st.grazing && getGrazingWords().length >= 100) {
+    showToast("⚠️ 牧場最多同時放牧 100 隻動物，請先讓其他動物回大穀倉休息！");
+    return;
+  }
+  st.grazing = !st.grazing;
+  saveGameState();
+  rebuildPastureAnimals();
+  updateTopStats();
+  renderDex();
+  const wObj = wordDatabase.find(w => w.wordLower === wordLower);
+  if (wObj) openWordDetail(wObj);
+}
+
+function jumpToBreedWord(wordLower) {
+  const wObj = wordDatabase.find(w => w.wordLower === wordLower);
+  if (!wObj) return;
+  closeModal("detailModal");
+  closeModal("dexModal");
+  currentUnit = wObj.unit;
+  populateUnitSelectors();
+  renderDeck();
+  showToast(`📚 已切換至 ${wObj.unit}，請尋找詞綴卡：${wObj.cards.map(c => c.label).join(" + ")}`);
+}
+
+/* ==========================================================================
+   11. 聽音辨字特訓小遊戲
+   ========================================================================== */
+function openQuizModal() {
+  if (wordDatabase.length < 4) {
+    showToast("⚠️ 題庫單字不足 4 個，無法啟動測驗");
+    return;
+  }
+  nextQuizQuestion();
+  openModal("quizModal");
+}
+
+function nextQuizQuestion() {
+  const pool = wordDatabase.filter(w => w.unit === currentUnit);
+  const source = pool.length >= 4 ? pool : wordDatabase;
+  const shuffled = [...source].sort(() => Math.random() - 0.5);
+  const target = shuffled[0];
+  const options = shuffled.slice(0, 4).sort(() => Math.random() - 0.5);
+
+  speakWord(target.word);
+
+  const body = document.getElementById("quizBody");
+  body.innerHTML = `
+    <div style="font-size:13px;font-weight:800;color:#78350f;">聽發音，選出正確的英文單字與中文意思：</div>
+    <button class="btn-primary" style="font-size:16px;padding:10px 22px;margin:6px auto;" onclick="speakWord('${target.word.replace(/'/g, "\\'")}')">
+      🔊 再聽一次發音
+    </button>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-top:6px;">
+      ${options.map(opt => `
+        <button class="btn-sub" style="padding:12px;font-size:14px;text-align:left;" onclick="checkQuizAnswer('${opt.wordLower}', '${target.wordLower}')">
+          <strong>${opt.word}</strong> <span style="color:#64748b;">${opt.kk}</span> — ${opt.zh}
+        </button>
+      `).join("")}
+    </div>
+  `;
+}
+
+function checkQuizAnswer(chosen, correct) {
+  if (chosen === correct) {
+    gameState.coins += 10;
+    saveGameState();
+    updateTopStats();
+    showToast("🎉 答對了！獲得 +10 🪙 獎勵");
+    nextQuizQuestion();
+  } else {
+    showToast("❌ 再聽一次看看喔！");
+    speakWord(correct);
+  }
+}
+
+/* ==========================================================================
+   12. 通用彈窗與通知輔助函式
+   ========================================================================== */
+function openModal(id) {
+  if (id === "dexModal") renderDex();
+  document.getElementById(id).classList.add("open");
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove("open");
+}
+
+function showToast(msg) {
+  const container = document.getElementById("toastContainer");
+  const el = document.createElement("div");
+  el.className = "toast";
+  el.textContent = msg;
+  container.appendChild(el);
+  setTimeout(() => el.remove(), 3200);
+}
+
+/* ==========================================================================
+   13. 啟動初始化（Local-First 秒開 + 背景自動同步 Google 試算表）
+   ========================================================================== */
+window.onload = function () {
+  resizeCanvas();
+  loadGameState();
+
+  const savedCloudUrl = localStorage.getItem(STORAGE_KEY_CLOUD_URL);
+  const cachedWordsRaw = localStorage.getItem(STORAGE_KEY_CACHED_WORDS);
+
+  if (savedCloudUrl) {
+    document.getElementById("sheetUrlInput").value = savedCloudUrl;
+  }
+
+  // 優先秒開本地快取或內建題庫，零等待！
+  if (cachedWordsRaw) {
+    try {
+      const cachedWords = JSON.parse(cachedWordsRaw);
+      if (Array.isArray(cachedWords) && cachedWords.length > 0) {
+        buildDatabaseFromRawList(cachedWords);
+        document.getElementById("syncDot").className = "sync-dot cloud";
+        document.getElementById("dbSourceLabel").textContent = `雲端試算表 (${cachedWords.length}字 / ${unitList.length}單元)`;
+        document.getElementById("cloudStatusMsg").innerHTML = `✅ 已載入本機快取的雲端題庫（<strong>${cachedWords.length} 字</strong>），背景自動檢查更新中...`;
+      } else {
+        buildDatabaseFromRawList(BUILTIN_WORDS);
+      }
+    } catch (e) {
+      buildDatabaseFromRawList(BUILTIN_WORDS);
+    }
+  } else {
+    buildDatabaseFromRawList(BUILTIN_WORDS);
+  }
+
+  // 若有設定 Google 試算表網址，於背景非同步抓取最新單字
+  if (savedCloudUrl) {
+    syncFromGoogleSheet(true);
+  }
+
+  requestAnimationFrame(animateLoop);
+};
+</script>
+</body>
+</html>
